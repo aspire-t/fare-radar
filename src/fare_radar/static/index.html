@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fare-radar 数据看板</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --text: #1f2329;
+    --muted: #8a9099;
+    --border: #e5e7eb;
+    --accent: #2563eb;
+    --star: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 16px; font-weight: 650; }
+  .stats {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .stat .num { font-size: 24px; font-weight: 650; }
+  .stat .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .filters {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .row + .row { margin-top: 12px; }
+  select, input[type="date"], button {
+    font: inherit; font-size: 14px; padding: 7px 10px;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: #fff; color: var(--text);
+  }
+  select { min-width: 170px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .quick button { padding: 5px 10px; font-size: 13px; color: var(--muted); }
+  .quick button.active { color: var(--accent); border-color: var(--accent); }
+  .sep { color: var(--muted); }
+  .count { font-size: 13px; color: var(--muted); margin: 0 0 10px 2px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 10px;
+  }
+  .card .top { display: flex; align-items: baseline; gap: 10px; }
+  .stars { color: var(--star); font-size: 14px; letter-spacing: 1px; white-space: nowrap; }
+  .title { font-size: 15px; font-weight: 550; flex: 1; word-break: break-word; }
+  .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .meta a { color: var(--accent); text-decoration: none; margin-left: 12px; }
+  .meta a:hover { text-decoration: underline; }
+  .empty {
+    text-align: center; color: var(--muted); padding: 48px 0; font-size: 14px;
+  }
+  #more {
+    display: block; width: 100%; margin-top: 14px; padding: 10px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+    color: var(--accent);
+  }
+  #more[hidden] { display: none; }
+  @media (max-width: 560px) {
+    .stats { grid-template-columns: 1fr; }
+    .stat { padding: 10px 14px; }
+    .stat .num { font-size: 20px; }
+    select { min-width: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>fare-radar 数据看板</h1>
+  <div class="stats">
+    <div class="stat"><div class="num" id="s-bloggers">-</div><div class="label">博主</div></div>
+    <div class="stat"><div class="num" id="s-total">-</div><div class="label">笔记总数</div></div>
+    <div class="stat"><div class="num" id="s-result">-</div><div class="label">当前结果</div></div>
+  </div>
+  <div class="filters">
+    <div class="row">
+      <select id="blogger"><option value="">全部博主</option></select>
+      <input type="date" id="start"> <span class="sep">~</span> <input type="date" id="end">
+      <button class="primary" id="apply">应用</button>
+    </div>
+    <div class="row quick" id="quick">
+      <button data-q="7">近 7 天</button>
+      <button data-q="30">近 30 天</button>
+      <button data-q="year">今年</button>
+      <button data-q="all">全部</button>
+    </div>
+  </div>
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+  <button id="more" hidden>加载更多</button>
+</div>
+<script>
+const state = { blogger: '', start: '', end: '' };
+let offset = 0;
+let total = 0;
+
+const $ = (id) => document.getElementById(id);
+
+function fmtDate(iso) {
+  if (!iso) return '时间未知';
+  const d = new Date(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function fmtDay(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function esc(s) {
+  const el = document.createElement('span');
+  el.textContent = s == null ? '' : String(s);
+  return el.innerHTML;
+}
+
+function render(note) {
+  const stars = '★'.repeat(note.star_level) + '☆'.repeat(5 - note.star_level);
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML =
+    `<div class="top"><span class="stars">${stars}</span>` +
+    `<span class="title">${esc(note.title)}</span></div>` +
+    `<div class="meta">${esc(note.blogger_name)} · ${esc(fmtDate(note.published_at))}` +
+    `<a href="/go/${encodeURIComponent(note.note_id)}">查看笔记 →</a></div>`;
+  return el;
+}
+
+async function fetchNotes(append) {
+  const params = new URLSearchParams({ limit: 50, offset: append ? offset : 0 });
+  if (state.blogger) params.set('blogger_id', state.blogger);
+  if (state.start) params.set('start', state.start);
+  if (state.end) params.set('end', state.end);
+  const r = await fetch('/api/notes?' + params);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+async function refresh() {
+  try {
+    const data = await fetchNotes(false);
+    total = data.total;
+    $('list').innerHTML = '';
+    data.notes.forEach((n) => $('list').appendChild(render(n)));
+    offset = data.notes.length;
+    $('count').textContent = `共 ${total} 条` + (total ? `，已显示 ${offset}` : '');
+    if (!total) $('list').innerHTML = '<div class="empty">没有匹配的笔记</div>';
+    $('more').hidden = offset >= total;
+    $('s-result').textContent = total;
+  } catch (e) {
+    $('count').textContent = '加载失败：' + e.message;
+  }
+}
+
+async function apply() {
+  state.blogger = $('blogger').value;
+  state.start = $('start').value;
+  state.end = $('end').value;
+  offset = 0;
+  await refresh();
+}
+
+async function loadMore() {
+  try {
+    const data = await fetchNotes(true);
+    data.notes.forEach((n) => $('list').appendChild(render(n)));
+    offset += data.notes.length;
+    $('count').textContent = `共 ${total} 条，已显示 ${offset}`;
+    $('more').hidden = offset >= total;
+  } catch (e) {
+    $('count').textContent = '加载失败：' + e.message;
+  }
+}
+
+async function loadBloggers() {
+  const r = await fetch('/api/bloggers');
+  const rows = await r.json();
+  rows.forEach((b) => {
+    const opt = document.createElement('option');
+    opt.value = b.user_id;
+    opt.textContent = `${b.name} (${b.note_count})`;
+    $('blogger').appendChild(opt);
+  });
+  $('s-bloggers').textContent = rows.length;
+  $('s-total').textContent = rows.reduce((s, b) => s + b.note_count, 0);
+}
+
+function markQuick(key) {
+  document.querySelectorAll('#quick button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.q === key);
+  });
+}
+
+async function load() {
+  if (document.visibilityState === 'hidden') return;
+  await refresh();
+}
+
+$('apply').addEventListener('click', () => { markQuick(''); apply(); });
+$('more').addEventListener('click', loadMore);
+$('quick').addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const key = btn.dataset.q;
+  const today = new Date();
+  if (key === 'all') {
+    $('start').value = ''; $('end').value = '';
+  } else if (key === 'year') {
+    $('start').value = `${today.getFullYear()}-01-01`; $('end').value = '';
+  } else {
+    const from = new Date(today);
+    from.setDate(from.getDate() - Number(key));
+    $('start').value = fmtDay(from); $('end').value = '';
+  }
+  markQuick(key);
+  apply();
+});
+
+loadBloggers().then(load).catch((e) => {
+  $('count').textContent = '初始化失败：' + e.message;
+});
+setInterval(load, 30000);
+</script>
+</body>
+</html>
