@@ -1,0 +1,87 @@
+import sqlite3
+
+import pytest
+from fastapi.testclient import TestClient
+
+from fare_radar.web import app, configure
+
+
+@pytest.fixture
+def populated_db(tmp_path, monkeypatch):
+    static_dir = tmp_path / "static"
+    static_dir.mkdir()
+    (static_dir / "index.html").write_text("<html><head><title>test</title></head></html>")
+    monkeypatch.setattr("fare_radar.web.__file__", str(tmp_path / "web.py"))
+
+    db = tmp_path / "state.sqlite3"
+    c = sqlite3.connect(db)
+    c.execute(
+        "CREATE TABLE notes (note_id TEXT PRIMARY KEY, blogger_user_id TEXT, "
+        "title TEXT, xsec_token TEXT, first_seen_at TEXT)"
+    )
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?)",
+        ("609a42f4000000000100956b", "6123689e000000000100930d", "测试笔记", "SECRET_TOKEN", "2026-12-02T00:00:00"),
+    )
+    c.commit()
+    c.close()
+    cfg = tmp_path / "bloggers.yaml"
+    cfg.write_text(
+        "bloggers:\n  - handle: X\n    user_id: '6123689e000000000100930d'\n"
+        "    name: 测试博主\n    xsec_token: t\n"
+    )
+    configure(db, cfg)
+    return TestClient(app)
+
+
+def test_api_notes_returns_filtered_data(populated_db):
+    r = populated_db.get(
+        "/api/notes",
+        params={"blogger_id": "6123689e000000000100930d", "start": "2021-01-01", "end": "2021-12-31"},
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 1
+    note = body["notes"][0]
+    assert note["title"] == "测试笔记"
+    assert note["blogger_name"] == "测试博主"
+    assert note["star_level"] == 1
+    assert "published_at" in note
+
+
+def test_api_response_has_no_token(populated_db):
+    r = populated_db.get("/api/notes")
+    assert "SECRET_TOKEN" not in r.text
+    assert "xsec_token" not in r.json()["notes"][0]
+
+
+def test_unknown_blogger_falls_back_to_id(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?)",
+        ("60a000000000000001000000", "deadbeef0000000000000000", "无名博主笔记", "t", "2026-12-02"),
+    )
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes")
+    names = [n["blogger_name"] for n in r.json()["notes"]]
+    assert any("deadbeef" in n for n in names)
+
+
+def test_api_bloggers(populated_db):
+    r = populated_db.get("/api/bloggers")
+    assert r.status_code == 200
+    assert r.json()[0]["name"] == "测试博主"
+    assert r.json()[0]["note_count"] == 1
+
+
+def test_go_redirects_with_token(populated_db):
+    r = populated_db.get("/go/609a42f4000000000100956b", follow_redirects=False)
+    assert r.status_code == 302
+    assert "xsec_token=SECRET_TOKEN" in r.headers["location"]
+
+
+def test_root_serves_html(populated_db):
+    r = populated_db.get("/")
+    assert r.status_code == 200
+    assert "text/html" in r.headers["content-type"]

@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+import sqlite3
+from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import quote
+
+import uvicorn
+import yaml
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, RedirectResponse
+
+from .filter import star_level
+from .web_data import filter_notes, published_at_from_note_id, sort_notes
+
+app = FastAPI(title="fare-radar dashboard")
+
+
+def configure(db_path: Path, config_path: Path) -> None:
+    app.state.db_path = Path(db_path)
+    app.state.config_path = Path(config_path)
+    with app.state.config_path.open(encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    app.state.names = {
+        str(item.get("user_id", "")).strip(): str(item.get("name") or item.get("handle", ""))
+        for item in (raw.get("bloggers") or [])
+        if item.get("user_id")
+    }
+
+
+def _ready() -> bool:
+    return hasattr(app.state, "db_path")
+
+
+def _name_of(user_id: str) -> str:
+    return app.state.names.get(user_id, user_id[:8])
+
+
+def _parse_date(value: str) -> date | None:
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"invalid date: {value}")
+
+
+@app.get("/api/bloggers")
+def api_bloggers():
+    if not _ready():
+        raise HTTPException(status_code=503, detail="not configured")
+    with sqlite3.connect(app.state.db_path) as conn:
+        rows = conn.execute(
+            "SELECT blogger_user_id, COUNT(*) FROM notes GROUP BY blogger_user_id"
+        ).fetchall()
+    return [
+        {"user_id": uid, "name": _name_of(uid), "note_count": count}
+        for uid, count in sorted(rows, key=lambda r: -r[1])
+    ]
+
+
+@app.get("/api/notes")
+def api_notes(
+    blogger_id: str = "",
+    start: str = "",
+    end: str = "",
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+):
+    if not _ready():
+        raise HTTPException(status_code=503, detail="not configured")
+    start_date = _parse_date(start)
+    end_date = _parse_date(end)
+    with sqlite3.connect(app.state.db_path) as conn:
+        raw = conn.execute(
+            "SELECT note_id, blogger_user_id, title, xsec_token FROM notes"
+        ).fetchall()
+    rows = [
+        {
+            "note_id": nid,
+            "blogger_user_id": uid,
+            "title": title,
+            "published_at": published_at_from_note_id(nid),
+        }
+        for nid, uid, title, _token in raw
+    ]
+    rows = sort_notes(filter_notes(rows, blogger_id or None, start_date, end_date))
+    notes = [
+        {
+            "note_id": row["note_id"],
+            "title": row["title"],
+            "blogger_name": _name_of(row["blogger_user_id"]),
+            "published_at": row["published_at"].isoformat() if row["published_at"] else None,
+            "star_level": star_level(row["title"]),
+        }
+        for row in rows[offset : offset + limit]
+    ]
+    return {"total": len(rows), "notes": notes}
+
+
+@app.get("/go/{note_id}")
+def go(note_id: str):
+    if not _ready():
+        raise HTTPException(status_code=503, detail="not configured")
+    with sqlite3.connect(app.state.db_path) as conn:
+        row = conn.execute(
+            "SELECT xsec_token FROM notes WHERE note_id = ?", (note_id,)
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="note not found")
+    url = (
+        f"https://www.xiaohongshu.com/explore/{note_id}"
+        f"?xsec_token={quote(row[0] or '', safe='')}&xsec_source=pc_user"
+    )
+    return RedirectResponse(url, status_code=302)
+
+
+@app.get("/")
+def index():
+    path = Path(__file__).parent / "static" / "index.html"
+    if not path.exists():
+        raise HTTPException(status_code=503, detail="frontend not installed")
+    return FileResponse(path)
+
+
+if __name__ == "__main__":
+    configure(Path("/app/data/state.sqlite3"), Path("/app/config/bloggers.yaml"))
+    uvicorn.run(app, host="0.0.0.0", port=8090)
