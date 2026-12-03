@@ -115,14 +115,12 @@ const $ = (id) => document.getElementById(id);
 
 function fmtDate(iso) {
   if (!iso) return '时间未知';
-  const d = new Date(iso);
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-function fmtDay(d) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  const parts = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  }).formatToParts(new Date(iso));
+  const v = (t) => parts.find((p) => p.type === t)?.value || '';
+  return `${v('year')}-${v('month')}-${v('day')} ${v('hour')}:${v('minute')}`;
 }
 
 function esc(s) {
@@ -143,8 +141,8 @@ function render(note) {
   return el;
 }
 
-async function fetchNotes(append) {
-  const params = new URLSearchParams({ limit: 50, offset: append ? offset : 0 });
+async function fetchNotes(append, limit) {
+  const params = new URLSearchParams({ limit: limit || (append ? 50 : Math.max(50, offset)), offset: append ? offset : 0 });
   if (state.blogger) params.set('blogger_id', state.blogger);
   if (state.start) params.set('start', state.start);
   if (state.end) params.set('end', state.end);
@@ -153,9 +151,10 @@ async function fetchNotes(append) {
   return r.json();
 }
 
-async function refresh() {
+async function refresh(keepLoaded) {
+  const scroll = window.scrollY;
   try {
-    const data = await fetchNotes(false);
+    const data = await fetchNotes(false, keepLoaded ? Math.max(50, offset) : 50);
     total = data.total;
     $('list').innerHTML = '';
     data.notes.forEach((n) => $('list').appendChild(render(n)));
@@ -164,6 +163,7 @@ async function refresh() {
     if (!total) $('list').innerHTML = '<div class="empty">没有匹配的笔记</div>';
     $('more').hidden = offset >= total;
     $('s-result').textContent = total;
+    if (keepLoaded) window.scrollTo(0, scroll);
   } catch (e) {
     $('count').textContent = '加载失败：' + e.message;
   }
@@ -210,7 +210,7 @@ function markQuick(key) {
 
 async function load() {
   if (document.visibilityState === 'hidden') return;
-  await refresh();
+  await refresh(true);
 }
 
 $('apply').addEventListener('click', () => { markQuick(''); apply(); });
@@ -219,15 +219,18 @@ $('quick').addEventListener('click', (e) => {
   const btn = e.target.closest('button');
   if (!btn) return;
   const key = btn.dataset.q;
-  const today = new Date();
+  const todayStr = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+  const today = new Date(todayStr + 'T00:00:00Z');
   if (key === 'all') {
     $('start').value = ''; $('end').value = '';
   } else if (key === 'year') {
-    $('start').value = `${today.getFullYear()}-01-01`; $('end').value = '';
+    $('start').value = `${todayStr.slice(0, 4)}-01-01`; $('end').value = '';
   } else {
-    const from = new Date(today);
-    from.setDate(from.getDate() - Number(key));
-    $('start').value = fmtDay(from); $('end').value = '';
+    today.setUTCDate(today.getUTCDate() - Number(key));
+    $('start').value = today.toISOString().slice(0, 10);
+    $('end').value = '';
   }
   markQuick(key);
   apply();

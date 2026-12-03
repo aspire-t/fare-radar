@@ -22,9 +22,9 @@ def configure(db_path: Path, config_path: Path) -> None:
     with app.state.config_path.open(encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
     app.state.names = {
-        str(item.get("user_id", "")).strip(): str(item.get("name") or item.get("handle", ""))
+        str(item.get("user_id", "")).strip(): str(item.get("name") or item.get("handle") or "").strip()
         for item in (raw.get("bloggers") or [])
-        if item.get("user_id")
+        if item.get("user_id") and (item.get("name") or item.get("handle"))
     }
 
 

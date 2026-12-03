@@ -68,6 +68,34 @@ def test_unknown_blogger_falls_back_to_id(populated_db):
     assert any("deadbeef" in n for n in names)
 
 
+def test_blank_name_falls_back_to_id(tmp_path, monkeypatch):
+    static_dir = tmp_path / "static"
+    static_dir.mkdir()
+    (static_dir / "index.html").write_text("<html></html>")
+    monkeypatch.setattr("fare_radar.web.__file__", str(tmp_path / "web.py"))
+
+    db = tmp_path / "state.sqlite3"
+    c = sqlite3.connect(db)
+    c.execute(
+        "CREATE TABLE notes (note_id TEXT PRIMARY KEY, blogger_user_id TEXT, "
+        "title TEXT, xsec_token TEXT, first_seen_at TEXT)"
+    )
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?)",
+        ("609a42f4000000000100956b", "deadbeef0000000000000000", "测试", "t", "2026-12-02"),
+    )
+    c.commit()
+    c.close()
+    cfg = tmp_path / "bloggers.yaml"
+    cfg.write_text(
+        "bloggers:\n  - handle: ''\n    user_id: 'deadbeef0000000000000000'\n"
+        "    name: ''\n    xsec_token: t\n"
+    )
+    configure(db, cfg)
+    r = TestClient(app).get("/api/notes")
+    assert r.json()["notes"][0]["blogger_name"] == "deadbeef"
+
+
 def test_api_bloggers(populated_db):
     r = populated_db.get("/api/bloggers")
     assert r.status_code == 200
