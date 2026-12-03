@@ -1,0 +1,120 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import time
+import urllib.parse
+from itertools import islice
+from typing import Callable, Iterable, Iterator
+
+from .filter import star_level
+from .models import Note
+
+PostFn = Callable[[str, dict], None]
+
+BATCH_SIZE = 20
+
+
+def chunk_notes(notes: list[Note], size: int = BATCH_SIZE) -> list[list[Note]]:
+    return [notes[i : i + size] for i in range(0, len(notes), size)]
+
+
+def build_cards(notes: list[Note], size: int = BATCH_SIZE) -> Iterator[list[Note]]:
+    it = iter(notes)
+    while batch := list(islice(it, size)):
+        yield batch
+
+
+def _display_name(note: Note, names: dict[str, str]) -> str:
+    return names.get(note.blogger_user_id) or note.blogger_user_id
+
+
+def _display_title(note: Note) -> str:
+    level = star_level(note.title)
+    if level <= 1:
+        return note.title
+    return f"{'⭐' * level} {note.title}"
+
+
+class WebhookNotifier:
+    def __init__(self, platform: str, url: str, secret: str | None, post: PostFn):
+        self.platform = platform
+        self.url = url
+        self.secret = secret
+        self.post = post
+
+    def build_payload(self, title: str, lines: list[str]) -> dict:
+        body = "\n".join([f"**{title}**", *lines])
+        if self.platform == "wecom":
+            return {"msgtype": "markdown", "markdown": {"content": body}}
+        if self.platform == "dingtalk":
+            return {"msgtype": "markdown", "markdown": {"title": title, "text": body}}
+        if self.platform == "feishu":
+            return {"msg_type": "text", "content": {"text": body}}
+        raise ValueError(f"unsupported webhook platform: {self.platform}")
+
+    def build_notes_payload(
+        self, title: str, notes: list[Note], names: dict[str, str]
+    ) -> dict:
+        if self.platform in {"wecom", "dingtalk"}:
+            lines = [
+                f"**{_display_name(n, names)}**\n[{_display_title(n)}]({n.url})" for n in notes
+            ]
+            body = "\n\n".join(lines)
+            if self.platform == "wecom":
+                return {"msgtype": "markdown", "markdown": {"content": f"**{title}**\n{body}"}}
+            return {
+                "msgtype": "markdown",
+                "markdown": {"title": title, "text": f"### {title}\n{body}"},
+            }
+
+        if self.platform == "feishu":
+            elements = []
+            for index, n in enumerate(notes):
+                if index:
+                    elements.append({"tag": "hr"})
+                elements.append(
+                    {
+                        "tag": "div",
+                        "text": {
+                            "tag": "lark_md",
+                            "content": (
+                                f"**{_display_title(n)}**\n"
+                                f"<font color='grey'>{_display_name(n, names)} · "
+                                f"[查看笔记]({n.url})</font>"
+                            ),
+                        },
+                    }
+                )
+            return {
+                "msg_type": "interactive",
+                "card": {
+                    "config": {"wide_screen_mode": True},
+                    "header": {
+                        "title": {"tag": "plain_text", "content": title},
+                        "template": "blue",
+                    },
+                    "elements": elements,
+                },
+            }
+
+        raise ValueError(f"unsupported webhook platform: {self.platform}")
+
+    def _signed_url(self) -> str:
+        if self.platform != "dingtalk" or not self.secret:
+            return self.url
+        timestamp = str(int(time.time() * 1000))
+        string_to_sign = f"{timestamp}\n{self.secret}"
+        digest = hmac.new(
+            self.secret.encode("utf-8"), string_to_sign.encode("utf-8"), hashlib.sha256
+        ).digest()
+        sign = urllib.parse.quote_plus(base64.b64encode(digest).decode("utf-8"))
+        separator = "&" if "?" in self.url else "?"
+        return f"{self.url}{separator}timestamp={timestamp}&sign={sign}"
+
+    def send(self, title: str, lines: list[str]) -> None:
+        self.post(self._signed_url(), self.build_payload(title, lines))
+
+    def send_notes(self, title: str, notes: list[Note], names: dict[str, str]) -> None:
+        self.post(self._signed_url(), self.build_notes_payload(title, notes, names))

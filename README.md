@@ -1,0 +1,85 @@
+# xhs-watch
+
+定时监控指定小红书博主的公开笔记，发现新帖就通过 webhook 机器人推送。只推送博主名、标题、链接，不抓正文、不做内容筛选。
+
+## 前置条件
+
+1. Python 3.11+。
+2. 本地运行 [xpzouying/xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp)，监听 `http://localhost:18060/mcp`。用其登录工具扫码登录一次，保存登录态。
+3. 一个 webhook 机器人地址（企业微信 / 钉钉 / 飞书）。
+
+注意：跑 MCP 期间不要用网页端登录同一小红书账号，否则会把 MCP 的登录态挤下线。手机 App 不受影响。
+
+## 安装
+
+```bash
+python -m venv .venv
+.venv/bin/python -m pip install -e .
+```
+
+## 配置
+
+1. 复制 `config/bloggers.yaml.example` 为 `config/bloggers.yaml`，按格式填入博主。
+   - `handle`：小红书号（用户可见的号，可含字母）。
+   - `user_id`：小红书主页 URL `/user/profile/<id>` 里的 24 位十六进制 ID（如 `6123689e000000000100930d`），不是小红书号、也不是纯数字。可用 `scripts/resolve_handles.py` 从浏览器解析。
+   - `name`：推送时显示的名字。
+   - `xsec_token`：从该博主笔记链接中取到的访问令牌。
+2. 设置环境变量：
+
+```bash
+export XHS_WEBHOOK_PLATFORM=wecom       # wecom | dingtalk | feishu
+export XHS_WEBHOOK_URL=https://...       # 机器人 webhook 地址
+export XHS_WEBHOOK_SECRET=SECxxx         # 仅钉钉加签需要
+export XHS_INTERVAL_SECONDS=1800         # 轮询间隔，默认 1800
+export XHS_DB_PATH=data/state.sqlite3    # 状态库路径
+export XHS_MCP_ENDPOINT=http://localhost:18060/mcp
+```
+
+webhook 地址获取方式：在企业微信 / 钉钉 / 飞书的群设置里添加「自定义机器人」，复制它给的 webhook URL。钉钉若选择加签，把密钥填到 `XHS_WEBHOOK_SECRET`。
+
+## 运行
+
+```bash
+.venv/bin/python -m xhs_watch --check   # 只检查 MCP 登录状态
+.venv/bin/python -m xhs_watch --once    # 跑一轮，适合验证
+.venv/bin/python -m xhs_watch           # 常驻，按间隔轮询
+```
+
+`--config DIR` 可指定配置目录，默认 `config/`。
+
+首次纳入监控的博主只建立基线，不推送历史笔记。状态存在 SQLite，重启后不会重复推送。webhook 发送失败时本轮不写库，下一轮重试。
+
+常驻运行可用 nohup 或 systemd：
+
+```bash
+nohup .venv/bin/python -m xhs_watch >> xhs-watch.log 2>&1 &
+```
+
+## 未解析的博主
+
+以下 2 个小红书号在浏览器搜索时没有精确匹配到用户主页，暂未纳入监控：
+
+- `flightsfinder`
+- `A131458888`
+
+如需监控，请手动确认其主页 URL 中的 24 位十六进制 `user_id` 和 `xsec_token`，填入 `config/bloggers.yaml` 对应条目。
+
+## token 失效
+
+`xsec_token` 可能过期。服务会尝试用 `handle` 搜索并自动刷新；失败时通过 webhook 报警，需按博主笔记链接重新取 token 写入配置。登录态失效时同样会报警，需重新扫码。
+
+## Docker 部署
+
+```bash
+docker compose up -d          # 启动 MCP 与 xhs-watch
+docker compose logs -f xhs-watch
+docker compose down           # 停止
+```
+
+MCP 登录态存在 `./docker-data/mcp/cookies.json`。若需重新登录，可用 agent-browser 导出 cookie 写入该文件（格式 `{"version":2,"seed":...,"cookies":[...]}`），或调用 MCP 工具 `get_login_qrcode` 扫码。
+
+webhook 地址通过环境变量传入，未设置时只打日志不发送：
+
+```bash
+XHS_WEBHOOK_URL=https://... docker compose up -d
+```

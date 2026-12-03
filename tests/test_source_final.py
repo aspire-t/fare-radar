@@ -1,0 +1,87 @@
+import concurrent.futures
+
+from xhs_watch.source import LoginExpiredError, McpNoteSource, TokenExpiredError, _tool_result_to_python
+from xhs_watch.config import Blogger
+
+
+class _ToolResult:
+    def __init__(self, text, is_error=False, structured=None):
+        self.content = [type("Block", (), {"text": text})()]
+        self.isError = is_error
+        self.structuredContent = structured
+
+
+def test_tool_result_error_raises_login_expired():
+    try:
+        _tool_result_to_python(_ToolResult("not logged in", is_error=True))
+    except LoginExpiredError:
+        return
+    except Exception as exc:
+        raise AssertionError(f"expected LoginExpiredError, got {type(exc)}") from exc
+    raise AssertionError("expected LoginExpiredError")
+
+
+def test_tool_result_error_raises_token_expired():
+    try:
+        _tool_result_to_python(_ToolResult("xsec_token expired", is_error=True))
+    except TokenExpiredError:
+        return
+    except Exception as exc:
+        raise AssertionError(f"expected TokenExpiredError, got {type(exc)}") from exc
+    raise AssertionError("expected TokenExpiredError")
+
+
+def test_list_notes_detects_error_in_result():
+    class FakeCaller:
+        def call(self, name, arguments):
+            return {"raw": "not logged in"}
+
+    try:
+        McpNoteSource(FakeCaller()).list_notes(Blogger("h", "6123689e000000000100930d", "n", "t"))
+    except LoginExpiredError:
+        return
+    raise AssertionError("expected LoginExpiredError")
+
+
+def test_unpack_transport_streams_handles_two_and_three():
+    from xhs_watch.source import _streams
+    assert _streams(("r", "w"))[:2] == ("r", "w")
+    assert _streams(("r", "w", "sid"))[:2] == ("r", "w")
+
+
+def test_check_login_parses_chinese_text():
+    class LoggedIn:
+        def call(self, name, arguments):
+            return {"raw": "✅ 已登录\n用户名: Secret-geek"}
+
+    class LoggedOut:
+        def call(self, name, arguments):
+            return {"raw": "❌ 未登录\n\n请使用 get_login_qrcode 工具获取二维码进行登录。"}
+
+    from xhs_watch.source import McpNoteSource
+    assert McpNoteSource(LoggedIn()).check_login() is True
+    assert McpNoteSource(LoggedOut()).check_login() is False
+
+
+def test_list_notes_parses_real_user_profile_shape():
+    from xhs_watch.config import Blogger
+    from xhs_watch.source import McpNoteSource
+    from xhs_watch.models import Note
+
+    class Caller:
+        def call(self, name, arguments):
+            return {
+                "userBasicInfo": {"redId": "XIAOYANYA115"},
+                "feeds": [
+                    {
+                        "id": "6a324001000000001003fe5e",
+                        "xsecToken": "ABB6OKw6=",
+                        "noteCard": {"displayTitle": "去韩国照抄这份 APP 清单"},
+                    }
+                ],
+            }
+
+    notes = McpNoteSource(Caller()).list_notes(
+        Blogger("XIAOYANYA115", "6123689e000000000100930d", "n", "t")
+    )
+    assert notes == [Note("6a324001000000001003fe5e", "6123689e000000000100930d", "去韩国照抄这份 APP 清单", "ABB6OKw6=")]

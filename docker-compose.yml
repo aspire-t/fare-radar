@@ -1,0 +1,36 @@
+services:
+  mcp:
+    image: hub.rat.dev/xpzouying/xiaohongshu-mcp:latest
+    container_name: xhs-mcp
+    restart: unless-stopped
+    tty: true
+    shm_size: 1gb
+    environment:
+      COOKIES_PATH: /app/data/cookies.json
+      HOME: /app/data/home
+      XDG_CONFIG_HOME: /app/data/config
+    volumes:
+      - ./docker-data/mcp:/app/data
+      - ./docker-data/images:/app/images:ro
+    ports:
+      - "18060:18060"
+
+  xhs-watch:
+    build: .
+    image: xhs-watch:local
+    container_name: xhs-watch
+    restart: unless-stopped
+    depends_on:
+      - mcp
+    environment:
+      XHS_MCP_ENDPOINT: http://mcp:18060/mcp
+      XHS_WEBHOOK_PLATFORM: ${XHS_WEBHOOK_PLATFORM:-wecom}
+      XHS_WEBHOOK_URL: ${XHS_WEBHOOK_URL:-}
+      XHS_WEBHOOK_SECRET: ${XHS_WEBHOOK_SECRET:-}
+      XHS_INTERVAL_SECONDS: ${XHS_INTERVAL_SECONDS:-1800}
+      XHS_QUIET_START: ${XHS_QUIET_START:-1}
+      XHS_QUIET_END: ${XHS_QUIET_END:-8}
+      XHS_TIMEZONE: ${XHS_TIMEZONE:-Asia/Shanghai}
+    volumes:
+      - ./config/bloggers.yaml:/app/config/bloggers.yaml:ro
+      - ./docker-data/watch:/app/data

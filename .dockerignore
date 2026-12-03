@@ -1,0 +1,11 @@
+.git
+.gitignore
+.venv
+tests/
+data/
+.superpowers/
+config/bloggers.yaml
+docs/
+__pycache__/
+*.pyc
+*.log

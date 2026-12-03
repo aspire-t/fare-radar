@@ -1,0 +1,74 @@
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Sequence
+
+from .models import Note
+
+
+class Store:
+    def __init__(self, db_path: Path):
+        self.db_path = db_path
+
+    def _connect(self) -> sqlite3.Connection:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        return sqlite3.connect(self.db_path)
+
+    def initialize(self) -> None:
+        with self._connect() as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS bloggers (user_id TEXT PRIMARY KEY)")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS notes ("
+                "note_id TEXT PRIMARY KEY, "
+                "blogger_user_id TEXT, "
+                "title TEXT, "
+                "xsec_token TEXT, "
+                "first_seen_at TEXT)"
+            )
+
+    def is_known_blogger(self, user_id: str) -> bool:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT 1 FROM bloggers WHERE user_id = ?", (user_id,)
+            ).fetchone()
+        return row is not None
+
+    def mark_blogger_seen(self, user_id: str, notes: Sequence[Note]) -> None:
+        with self._connect() as conn:
+            conn.execute("INSERT OR IGNORE INTO bloggers (user_id) VALUES (?)", (user_id,))
+            now = datetime.now(timezone.utc).isoformat()
+            for note in notes:
+                conn.execute(
+                    "INSERT OR IGNORE INTO notes "
+                    "(note_id, blogger_user_id, title, xsec_token, first_seen_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (note.note_id, user_id, note.title, note.xsec_token, now),
+                )
+
+    def find_new_notes(self, user_id: str, notes: Sequence[Note]) -> list[Note]:
+        if not notes:
+            return []
+        with self._connect() as conn:
+            existing = {
+                row[0]
+                for row in conn.execute(
+                    f"SELECT note_id FROM notes WHERE note_id IN ({','.join('?' * len(notes))})",
+                    [note.note_id for note in notes],
+                ).fetchall()
+            }
+        return [note for note in notes if note.note_id not in existing]
+
+    def commit_notes(self, notes: Sequence[Note]) -> None:
+        if not notes:
+            return
+        with self._connect() as conn:
+            now = datetime.now(timezone.utc).isoformat()
+            for note in notes:
+                conn.execute(
+                    "INSERT OR IGNORE INTO notes "
+                    "(note_id, blogger_user_id, title, xsec_token, first_seen_at) "
+                    "VALUES (?, ?, ?, ?, ?)",
+                    (note.note_id, note.blogger_user_id, note.title, note.xsec_token, now),
+                )
