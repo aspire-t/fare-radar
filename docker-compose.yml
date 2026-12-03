@@ -34,3 +34,14 @@ services:
     volumes:
       - ./config/bloggers.yaml:/app/config/bloggers.yaml:ro
       - ./docker-data/watch:/app/data
+
+  web:
+    image: fare-radar:local
+    container_name: fare-radar-web
+    restart: unless-stopped
+    command: ["python", "-m", "fare_radar.web"]
+    volumes:
+      - ./docker-data/watch:/app/data:ro
+      - ./config/bloggers.yaml:/app/config/bloggers.yaml:ro
+    ports:
+      - "127.0.0.1:8090:8090"
