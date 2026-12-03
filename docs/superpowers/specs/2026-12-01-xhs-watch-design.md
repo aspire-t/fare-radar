@@ -1,7 +1,7 @@
-# xhs-watch 设计文档
+# fare-radar 设计文档
 
 日期：2026-12-01
-项目目录：`/home/zhaoyu/Code/xhs-watch`
+项目目录：`/home/zhaoyu/Code/fare-radar`
 
 ## 意图
 
@@ -118,11 +118,11 @@ Fannie555
 ### 组成
 
 ```
-xhs-watch/
+fare-radar/
   config/
     bloggers.yaml.example      # user_id / 备注名 / xsec_token
     .gitignore                  # 忽略真实的 bloggers.yaml
-  src/xhs_watch/
+  src/fare_radar/
     config.py                   # 读配置与环境变量
     source.py                   # MCP 采集层，实现 list_notes(blogger)
     notifier.py                 # webhook 适配器（企微/钉钉/飞书）
@@ -146,7 +146,7 @@ xhs-watch/
 ### 通知消息形态
 
 ```
-【xhs-watch】发现 2 条新笔记
+【fare-radar】发现 2 条新笔记
 · 博主A｜标题一｜https://www.xiaohongshu.com/explore/<feed_id>?...
 · 博主B｜标题二｜https://www.xiaohongshu.com/explore/<feed_id>?...
 ```

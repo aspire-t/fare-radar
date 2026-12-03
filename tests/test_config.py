@@ -1,13 +1,13 @@
 import pytest
 
-from xhs_watch.config import ConfigError, load_settings
+from fare_radar.config import ConfigError, load_settings
 
 
 def test_rejects_invalid_user_id(tmp_path):
     (tmp_path / "bloggers.yaml").write_text(
         "bloggers:\n  - handle: XIAOYANYA115\n    user_id: 'abc123'\n    name: 测试\n    xsec_token: t\n"
     )
-    env = {"XHS_WEBHOOK_PLATFORM": "wecom", "XHS_WEBHOOK_URL": "https://example.com/hook"}
+    env = {"FR_WEBHOOK_PLATFORM": "wecom", "FR_WEBHOOK_URL": "https://example.com/hook"}
     with pytest.raises(ConfigError, match="user_id"):
         load_settings(tmp_path, env)
 
@@ -19,7 +19,7 @@ def test_skips_unresolved_entries(tmp_path):
         "    name: A\n    xsec_token: tok\n"
         "  - handle: flightsfinder\n    user_id: ''\n    name: B\n    xsec_token: ''\n"
     )
-    env = {"XHS_WEBHOOK_PLATFORM": "wecom", "XHS_WEBHOOK_URL": "https://example.com/hook"}
+    env = {"FR_WEBHOOK_PLATFORM": "wecom", "FR_WEBHOOK_URL": "https://example.com/hook"}
     s = load_settings(tmp_path, env)
     assert len(s.bloggers) == 1
     assert s.bloggers[0].handle == "XIAOYANYA115"
@@ -30,7 +30,7 @@ def test_loads_valid_settings(tmp_path):
         "bloggers:\n  - handle: XIAOYANYA115\n    user_id: '6123689e000000000100930d'\n"
         "    name: 博主A\n    xsec_token: tok\n"
     )
-    env = {"XHS_WEBHOOK_PLATFORM": "wecom", "XHS_WEBHOOK_URL": "https://example.com/hook"}
+    env = {"FR_WEBHOOK_PLATFORM": "wecom", "FR_WEBHOOK_URL": "https://example.com/hook"}
     s = load_settings(tmp_path, env)
     assert s.bloggers[0].handle == "XIAOYANYA115"
     assert s.bloggers[0].user_id == "6123689e000000000100930d"
@@ -42,6 +42,6 @@ def test_empty_webhook_url_allowed(tmp_path):
         "bloggers:\n  - handle: XIAOYANYA115\n    user_id: '6123689e000000000100930d'\n"
         "    name: A\n    xsec_token: tok\n"
     )
-    env = {"XHS_WEBHOOK_PLATFORM": "wecom", "XHS_WEBHOOK_URL": ""}
+    env = {"FR_WEBHOOK_PLATFORM": "wecom", "FR_WEBHOOK_URL": ""}
     s = load_settings(tmp_path, env)
     assert s.webhook_url == ""

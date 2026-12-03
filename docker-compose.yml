@@ -1,7 +1,7 @@
 services:
   mcp:
     image: hub.rat.dev/xpzouying/xiaohongshu-mcp:latest
-    container_name: xhs-mcp
+    container_name: fare-radar-mcp
     restart: unless-stopped
     tty: true
     shm_size: 1gb
@@ -15,22 +15,22 @@ services:
     ports:
       - "18060:18060"
 
-  xhs-watch:
+  fare-radar:
     build: .
-    image: xhs-watch:local
-    container_name: xhs-watch
+    image: fare-radar:local
+    container_name: fare-radar
     restart: unless-stopped
     depends_on:
       - mcp
     environment:
-      XHS_MCP_ENDPOINT: http://mcp:18060/mcp
-      XHS_WEBHOOK_PLATFORM: ${XHS_WEBHOOK_PLATFORM:-wecom}
-      XHS_WEBHOOK_URL: ${XHS_WEBHOOK_URL:-}
-      XHS_WEBHOOK_SECRET: ${XHS_WEBHOOK_SECRET:-}
-      XHS_INTERVAL_SECONDS: ${XHS_INTERVAL_SECONDS:-1800}
-      XHS_QUIET_START: ${XHS_QUIET_START:-1}
-      XHS_QUIET_END: ${XHS_QUIET_END:-8}
-      XHS_TIMEZONE: ${XHS_TIMEZONE:-Asia/Shanghai}
+      FR_MCP_ENDPOINT: http://mcp:18060/mcp
+      FR_WEBHOOK_PLATFORM: ${FR_WEBHOOK_PLATFORM:-wecom}
+      FR_WEBHOOK_URL: ${FR_WEBHOOK_URL:-}
+      FR_WEBHOOK_SECRET: ${FR_WEBHOOK_SECRET:-}
+      FR_INTERVAL_SECONDS: ${FR_INTERVAL_SECONDS:-1800}
+      FR_QUIET_START: ${FR_QUIET_START:-1}
+      FR_QUIET_END: ${FR_QUIET_END:-8}
+      FR_TIMEZONE: ${FR_TIMEZONE:-Asia/Shanghai}
     volumes:
       - ./config/bloggers.yaml:/app/config/bloggers.yaml:ro
       - ./docker-data/watch:/app/data

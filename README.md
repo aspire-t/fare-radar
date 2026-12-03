@@ -1,4 +1,4 @@
-# xhs-watch
+# fare-radar
 
 定时监控指定小红书博主的公开笔记，发现新帖就通过 webhook 机器人推送。只推送博主名、标题、链接，不抓正文、不做内容筛选。
 
@@ -27,22 +27,22 @@ python -m venv .venv
 2. 设置环境变量：
 
 ```bash
-export XHS_WEBHOOK_PLATFORM=wecom       # wecom | dingtalk | feishu
-export XHS_WEBHOOK_URL=https://...       # 机器人 webhook 地址
-export XHS_WEBHOOK_SECRET=SECxxx         # 仅钉钉加签需要
-export XHS_INTERVAL_SECONDS=1800         # 轮询间隔，默认 1800
-export XHS_DB_PATH=data/state.sqlite3    # 状态库路径
-export XHS_MCP_ENDPOINT=http://localhost:18060/mcp
+export FR_WEBHOOK_PLATFORM=wecom       # wecom | dingtalk | feishu
+export FR_WEBHOOK_URL=https://...       # 机器人 webhook 地址
+export FR_WEBHOOK_SECRET=SECxxx         # 仅钉钉加签需要
+export FR_INTERVAL_SECONDS=1800         # 轮询间隔，默认 1800
+export FR_DB_PATH=data/state.sqlite3    # 状态库路径
+export FR_MCP_ENDPOINT=http://localhost:18060/mcp
 ```
 
-webhook 地址获取方式：在企业微信 / 钉钉 / 飞书的群设置里添加「自定义机器人」，复制它给的 webhook URL。钉钉若选择加签，把密钥填到 `XHS_WEBHOOK_SECRET`。
+webhook 地址获取方式：在企业微信 / 钉钉 / 飞书的群设置里添加「自定义机器人」，复制它给的 webhook URL。钉钉若选择加签，把密钥填到 `FR_WEBHOOK_SECRET`。
 
 ## 运行
 
 ```bash
-.venv/bin/python -m xhs_watch --check   # 只检查 MCP 登录状态
-.venv/bin/python -m xhs_watch --once    # 跑一轮，适合验证
-.venv/bin/python -m xhs_watch           # 常驻，按间隔轮询
+.venv/bin/python -m fare_radar --check   # 只检查 MCP 登录状态
+.venv/bin/python -m fare_radar --once    # 跑一轮，适合验证
+.venv/bin/python -m fare_radar           # 常驻，按间隔轮询
 ```
 
 `--config DIR` 可指定配置目录，默认 `config/`。
@@ -52,7 +52,7 @@ webhook 地址获取方式：在企业微信 / 钉钉 / 飞书的群设置里添
 常驻运行可用 nohup 或 systemd：
 
 ```bash
-nohup .venv/bin/python -m xhs_watch >> xhs-watch.log 2>&1 &
+nohup .venv/bin/python -m fare_radar >> fare-radar.log 2>&1 &
 ```
 
 ## 未解析的博主
@@ -71,8 +71,8 @@ nohup .venv/bin/python -m xhs_watch >> xhs-watch.log 2>&1 &
 ## Docker 部署
 
 ```bash
-docker compose up -d          # 启动 MCP 与 xhs-watch
-docker compose logs -f xhs-watch
+docker compose up -d          # 启动 MCP 与 fare-radar
+docker compose logs -f fare-radar
 docker compose down           # 停止
 ```
 
@@ -81,5 +81,5 @@ MCP 登录态存在 `./docker-data/mcp/cookies.json`。若需重新登录，可�
 webhook 地址通过环境变量传入，未设置时只打日志不发送：
 
 ```bash
-XHS_WEBHOOK_URL=https://... docker compose up -d
+FR_WEBHOOK_URL=https://... docker compose up -d
 ```

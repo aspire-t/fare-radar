@@ -1,8 +1,8 @@
 import re
 
-from xhs_watch.cli import make_post
-from xhs_watch.models import Note
-from xhs_watch.notifier import WebhookNotifier, build_cards
+from fare_radar.cli import make_post
+from fare_radar.models import Note
+from fare_radar.notifier import WebhookNotifier, build_cards
 
 
 def _note(blogger="博主A", title="杭州往返东京1k8", note_id="n1"):

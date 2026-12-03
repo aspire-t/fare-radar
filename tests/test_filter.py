@@ -1,4 +1,4 @@
-from xhs_watch.filter import is_flight_related
+from fare_radar.filter import is_flight_related
 
 
 def test_flight_keyword_hit():

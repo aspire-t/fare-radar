@@ -1,9 +1,9 @@
 import pytest
 
-from xhs_watch.config import Blogger
-from xhs_watch.models import Note
-from xhs_watch.source import LoginExpiredError
-from xhs_watch.watcher import fetch_with_retry
+from fare_radar.config import Blogger
+from fare_radar.models import Note
+from fare_radar.source import LoginExpiredError
+from fare_radar.watcher import fetch_with_retry
 
 B = Blogger("h", "6123689e000000000100930d", "博主A", "tok")
 

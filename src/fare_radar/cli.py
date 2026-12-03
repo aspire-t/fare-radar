@@ -17,7 +17,7 @@ from .watcher import in_quiet_window, run_once, seconds_until_active
 
 log = logging.getLogger(__name__)
 
-MCP_ENDPOINT = os.getenv("XHS_MCP_ENDPOINT", "http://localhost:18060/mcp")
+MCP_ENDPOINT = os.getenv("FR_MCP_ENDPOINT", "http://localhost:18060/mcp")
 
 
 def make_post(url: str):
@@ -51,7 +51,7 @@ def quiet_wait(settings, sleep=time.sleep, now_fn=None) -> bool:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="xhs-watch")
+    parser = argparse.ArgumentParser(prog="fare-radar")
     parser.add_argument("--once", action="store_true", help="run a single poll round")
     parser.add_argument("--check", action="store_true", help="check MCP login status only")
     parser.add_argument("--config", default="config", help="config directory (default: config)")

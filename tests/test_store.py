@@ -1,5 +1,5 @@
-from xhs_watch.models import Note
-from xhs_watch.store import Store
+from fare_radar.models import Note
+from fare_radar.store import Store
 
 
 def test_find_new_notes_filters_known_ids(tmp_path):

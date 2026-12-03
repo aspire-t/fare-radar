@@ -2,7 +2,7 @@ import datetime
 
 from zoneinfo import ZoneInfo
 
-from xhs_watch.watcher import in_quiet_window, seconds_until_active
+from fare_radar.watcher import in_quiet_window, seconds_until_active
 
 TZ = ZoneInfo("Asia/Shanghai")
 

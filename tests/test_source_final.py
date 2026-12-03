@@ -1,7 +1,7 @@
 import concurrent.futures
 
-from xhs_watch.source import LoginExpiredError, McpNoteSource, TokenExpiredError, _tool_result_to_python
-from xhs_watch.config import Blogger
+from fare_radar.source import LoginExpiredError, McpNoteSource, TokenExpiredError, _tool_result_to_python
+from fare_radar.config import Blogger
 
 
 class _ToolResult:
@@ -44,7 +44,7 @@ def test_list_notes_detects_error_in_result():
 
 
 def test_unpack_transport_streams_handles_two_and_three():
-    from xhs_watch.source import _streams
+    from fare_radar.source import _streams
     assert _streams(("r", "w"))[:2] == ("r", "w")
     assert _streams(("r", "w", "sid"))[:2] == ("r", "w")
 
@@ -58,15 +58,15 @@ def test_check_login_parses_chinese_text():
         def call(self, name, arguments):
             return {"raw": "❌ 未登录\n\n请使用 get_login_qrcode 工具获取二维码进行登录。"}
 
-    from xhs_watch.source import McpNoteSource
+    from fare_radar.source import McpNoteSource
     assert McpNoteSource(LoggedIn()).check_login() is True
     assert McpNoteSource(LoggedOut()).check_login() is False
 
 
 def test_list_notes_parses_real_user_profile_shape():
-    from xhs_watch.config import Blogger
-    from xhs_watch.source import McpNoteSource
-    from xhs_watch.models import Note
+    from fare_radar.config import Blogger
+    from fare_radar.source import McpNoteSource
+    from fare_radar.models import Note
 
     class Caller:
         def call(self, name, arguments):

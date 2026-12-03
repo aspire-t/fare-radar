@@ -1,9 +1,9 @@
 import pytest
 
-from xhs_watch.config import Blogger, Settings
-from xhs_watch.models import Note
-from xhs_watch.store import Store
-from xhs_watch.watcher import run_once
+from fare_radar.config import Blogger, Settings
+from fare_radar.models import Note
+from fare_radar.store import Store
+from fare_radar.watcher import run_once
 
 
 class Rec:

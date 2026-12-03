@@ -7,4 +7,4 @@ COPY src/ src/
 
 RUN pip install --no-cache-dir -e .
 
-CMD ["python", "-m", "xhs_watch"]
+CMD ["python", "-m", "fare_radar"]

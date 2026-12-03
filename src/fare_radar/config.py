@@ -59,19 +59,19 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
             raise ConfigError(f"bloggers[{i}]: user_id must be a 24-char hex id (got {user_id!r})")
         bloggers.append(Blogger(handle, user_id, name, xsec_token))
 
-    platform = env.get("XHS_WEBHOOK_PLATFORM", "wecom")
+    platform = env.get("FR_WEBHOOK_PLATFORM", "wecom")
     if platform not in {"wecom", "dingtalk", "feishu"}:
         raise ConfigError(f"unsupported webhook platform: {platform}")
 
-    url = env.get("XHS_WEBHOOK_URL", "").strip()
+    url = env.get("FR_WEBHOOK_URL", "").strip()
 
-    interval_raw = env.get("XHS_INTERVAL_SECONDS", "1800")
+    interval_raw = env.get("FR_INTERVAL_SECONDS", "1800")
     try:
         interval = int(interval_raw)
     except ValueError:
-        raise ConfigError(f"XHS_INTERVAL_SECONDS must be an integer (got {interval_raw!r})") from None
+        raise ConfigError(f"FR_INTERVAL_SECONDS must be an integer (got {interval_raw!r})") from None
     if interval <= 0:
-        raise ConfigError("XHS_INTERVAL_SECONDS must be positive")
+        raise ConfigError("FR_INTERVAL_SECONDS must be positive")
 
     def _hour(name: str, default: int) -> int:
         raw = env.get(name, str(default)).strip()
@@ -88,9 +88,9 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
         interval_seconds=interval,
         webhook_platform=platform,
         webhook_url=url,
-        webhook_secret=env.get("XHS_WEBHOOK_SECRET") or None,
-        db_path=Path(env.get("XHS_DB_PATH", "data/state.sqlite3")),
-        quiet_start=_hour("XHS_QUIET_START", 1),
-        quiet_end=_hour("XHS_QUIET_END", 8),
-        timezone=env.get("XHS_TIMEZONE", "Asia/Shanghai"),
+        webhook_secret=env.get("FR_WEBHOOK_SECRET") or None,
+        db_path=Path(env.get("FR_DB_PATH", "data/state.sqlite3")),
+        quiet_start=_hour("FR_QUIET_START", 1),
+        quiet_end=_hour("FR_QUIET_END", 8),
+        timezone=env.get("FR_TIMEZONE", "Asia/Shanghai"),
     )

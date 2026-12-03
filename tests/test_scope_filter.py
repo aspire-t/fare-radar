@@ -1,4 +1,4 @@
-from xhs_watch.filter import is_priority, match_scope
+from fare_radar.filter import is_priority, match_scope
 
 
 def test_region_hit():

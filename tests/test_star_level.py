@@ -1,6 +1,6 @@
-from xhs_watch.filter import star_level
-from xhs_watch.models import Note
-from xhs_watch.notifier import WebhookNotifier
+from fare_radar.filter import star_level
+from fare_radar.models import Note
+from fare_radar.notifier import WebhookNotifier
 
 
 def test_five_stars_zheng_plus_shanghai():

@@ -1,6 +1,6 @@
-from xhs_watch.filter import is_priority
-from xhs_watch.models import Note
-from xhs_watch.notifier import WebhookNotifier
+from fare_radar.filter import is_priority
+from fare_radar.models import Note
+from fare_radar.notifier import WebhookNotifier
 
 
 def _n(title, nid="n1"):

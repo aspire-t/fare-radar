@@ -1,5 +1,5 @@
-from xhs_watch.models import Note
-from xhs_watch.notifier import WebhookNotifier, chunk_notes
+from fare_radar.models import Note
+from fare_radar.notifier import WebhookNotifier, chunk_notes
 
 
 def test_chunking_and_all_or_nothing():

@@ -1,8 +1,8 @@
 import datetime
 from zoneinfo import ZoneInfo
 
-from xhs_watch.config import Blogger, Settings
-from xhs_watch.cli import quiet_wait
+from fare_radar.config import Blogger, Settings
+from fare_radar.cli import quiet_wait
 
 TZ = ZoneInfo("Asia/Shanghai")
 

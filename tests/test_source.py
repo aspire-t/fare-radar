@@ -1,8 +1,8 @@
 import pytest
 
-from xhs_watch.config import Blogger
-from xhs_watch.models import Note
-from xhs_watch.source import LoginExpiredError, McpNoteSource
+from fare_radar.config import Blogger
+from fare_radar.models import Note
+from fare_radar.source import LoginExpiredError, McpNoteSource
 
 
 def test_list_notes_maps_user_profile_response():
