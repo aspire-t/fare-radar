@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Callable
 
 from .config import Blogger, Settings
-from .filter import match_scope
+from .filter import has_region, match_scope
 from .models import Note
 from .notifier import build_cards
 from .source import LoginExpiredError, NoteSource, TokenExpiredError
@@ -97,6 +97,23 @@ def fetch_with_retry(
     raise last_exc
 
 
+def _enrich_missing_region(notes: list[Note], source: NoteSource) -> list[Note]:
+    """标题里没有地区词时，抓一次正文补上，用于提升星级判定。"""
+    enriched: list[Note] = []
+    for note in notes:
+        if has_region(note.title):
+            enriched.append(note)
+            continue
+        try:
+            desc = source.get_note_detail(note)
+        except Exception as exc:
+            log.warning("detail failed for %s: %s", note.note_id, exc)
+            enriched.append(note)
+            continue
+        enriched.append(replace(note, context=desc))
+    return enriched
+
+
 def run_once(
     settings: Settings,
     source: NoteSource,
@@ -140,6 +157,7 @@ def run_once(
     names = {b.user_id: b.name for b in settings.bloggers}
     # 这些博主本身就是机票号，只要命中江浙沪/节假日范围就推送
     flight_notes = [note for note in new_notes if match_scope(note.title)]
+    flight_notes = _enrich_missing_region(flight_notes, source)
 
     if flight_notes:
         title = f"机票助手 发现 {len(flight_notes)} 条机票信息"

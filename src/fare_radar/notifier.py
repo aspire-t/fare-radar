@@ -31,7 +31,7 @@ def _display_name(note: Note, names: dict[str, str]) -> str:
 
 
 def _display_title(note: Note) -> str:
-    level = star_level(note.title)
+    level = star_level(f"{note.title} {note.context}")
     if level <= 1:
         return note.title
     return f"{'⭐' * level} {note.title}"

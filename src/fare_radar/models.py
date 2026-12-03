@@ -10,6 +10,7 @@ class Note:
     blogger_user_id: str
     title: str
     xsec_token: str
+    context: str = ""
 
     @property
     def url(self) -> str:

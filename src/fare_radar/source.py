@@ -41,6 +41,8 @@ class NoteSource(Protocol):
 
     def refresh_token(self, blogger: Blogger) -> str | None: ...
 
+    def get_note_detail(self, note: Note) -> str: ...
+
 
 class McpNoteSource:
     def __init__(self, caller: ToolCaller):
@@ -115,6 +117,15 @@ class McpNoteSource:
             return None
         token = feeds[0].get("xsec_token")
         return str(token) if token else None
+
+    def get_note_detail(self, note: Note) -> str:
+        result = self.caller.call(
+            "get_feed_detail", {"feed_id": note.note_id, "xsec_token": note.xsec_token}
+        )
+        if not isinstance(result, dict):
+            return ""
+        note_data = (result.get("data") or {}).get("note") or {}
+        return str(note_data.get("desc") or "")
 
 
 def _tool_result_to_python(result: Any) -> Any:

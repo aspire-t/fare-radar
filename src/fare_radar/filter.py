@@ -100,13 +100,18 @@ PRIORITY_KEYWORDS = (
 )
 
 
+def has_region(text: str) -> bool:
+    """文本中是否出现地区词（含全国/多城市这类表述）。"""
+    if not text:
+        return False
+    return any(k in text for k in REGION_KEYWORDS)
+
+
 def match_scope(title: str) -> bool:
     """命中江浙沪周边出发地，或命中节假日，任一即可。"""
     if not title:
         return False
-    return any(k in title for k in REGION_KEYWORDS) or any(
-        k in title for k in HOLIDAY_KEYWORDS
-    )
+    return has_region(title) or any(k in title for k in HOLIDAY_KEYWORDS)
 
 
 def is_priority(title: str) -> bool:
