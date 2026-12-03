@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Callable
 
 from .config import Blogger, Settings
-from .filter import is_flight_related, match_scope
+from .filter import match_scope
 from .models import Note
 from .notifier import build_cards
 from .source import LoginExpiredError, NoteSource, TokenExpiredError
@@ -138,11 +138,8 @@ def run_once(
         return RunResult(0, False)
 
     names = {b.user_id: b.name for b in settings.bloggers}
-    flight_notes = [
-        note
-        for note in new_notes
-        if is_flight_related(note.title) and match_scope(note.title)
-    ]
+    # 这些博主本身就是机票号，只要命中江浙沪/节假日范围就推送
+    flight_notes = [note for note in new_notes if match_scope(note.title)]
 
     if flight_notes:
         title = f"机票助手 发现 {len(flight_notes)} 条机票信息"
