@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, RedirectResponse
 
 from .filter import star_level
+from .routes import DEST_KEYWORDS, ORIGIN_KEYWORDS, parse_route
 from .web_data import filter_notes, published_at_from_note_id, sort_notes
 
 app = FastAPI(title="fare-radar dashboard")
@@ -59,11 +60,39 @@ def api_bloggers():
     ]
 
 
+@app.get("/api/routes")
+def api_routes():
+    if not _ready():
+        raise HTTPException(status_code=503, detail="not configured")
+    with sqlite3.connect(app.state.db_path) as conn:
+        titles = [row[0] for row in conn.execute("SELECT title FROM notes").fetchall()]
+    origin_counts: dict[str, int] = {}
+    dest_counts: dict[str, int] = {}
+    for title in titles:
+        origins, dests = parse_route(title)
+        for word in set(origins):
+            origin_counts[word] = origin_counts.get(word, 0) + 1
+        for word in set(dests):
+            dest_counts[word] = dest_counts.get(word, 0) + 1
+    def build(counts: dict[str, int], order: tuple[str, ...]):
+        return [
+            {"word": word, "count": counts[word]}
+            for word in sorted((w for w in order if counts.get(w)), key=lambda w: -counts[w])
+        ]
+    return {
+        "origins": build(origin_counts, ORIGIN_KEYWORDS),
+        "dests": build(dest_counts, DEST_KEYWORDS),
+    }
+
+
 @app.get("/api/notes")
 def api_notes(
     blogger_id: str = "",
     start: str = "",
     end: str = "",
+    origin: str = "",
+    dest: str = "",
+    q: str = "",
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -84,7 +113,21 @@ def api_notes(
         }
         for nid, uid, title, _token in raw
     ]
-    rows = sort_notes(filter_notes(rows, blogger_id or None, start_date, end_date))
+    rows = filter_notes(rows, blogger_id or None, start_date, end_date)
+    if origin or dest:
+        filtered = []
+        for row in rows:
+            origins, dests = parse_route(row["title"])
+            if origin and origin not in origins:
+                continue
+            if dest and dest not in dests:
+                continue
+            filtered.append(row)
+        rows = filtered
+    if q:
+        needle = q.lower()
+        rows = [row for row in rows if needle in row["title"].lower()]
+    rows = sort_notes(rows)
     notes = [
         {
             "note_id": row["note_id"],

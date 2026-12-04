@@ -113,3 +113,56 @@ def test_root_serves_html(populated_db):
     r = populated_db.get("/")
     assert r.status_code == 200
     assert "text/html" in r.headers["content-type"]
+
+
+def test_route_params(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?)",
+        ("60a000000000000001000000", "6123689e000000000100930d", "上海往返日本 2600", "t", "2026-12-02"),
+    )
+    c.commit()
+    c.close()
+    for params in ({"origin": "上海"}, {"dest": "日本"}, {"q": "日本"}):
+        r = populated_db.get("/api/notes", params=params)
+        assert r.json()["total"] == 1, params
+
+
+def test_route_params_combine_with_existing_filters(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?)",
+        ("60a000000000000001000000", "6123689e000000000100930d", "上海往返日本 2600", "t", "2026-12-02"),
+    )
+    c.commit()
+    c.close()
+    r = populated_db.get(
+        "/api/notes",
+        params={
+            "blogger_id": "6123689e000000000100930d", "start": "2021-01-01",
+            "end": "2021-12-31", "origin": "上海", "dest": "日本", "q": "2600",
+        },
+    )
+    assert r.json()["total"] == 1
+    assert populated_db.get("/api/notes", params={"origin": "北京"}).json()["total"] == 0
+
+
+def test_q_is_case_insensitive(populated_db):
+    assert populated_db.get("/api/notes", params={"q": "peach"}).json()["total"] == 0
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?)",
+        ("60a000000000000001000000", "x", "Peach促销", "t", "2026-12-02"),
+    )
+    c.commit()
+    c.close()
+    assert populated_db.get("/api/notes", params={"q": "peach"}).json()["total"] == 1
+
+
+def test_routes_only_existing_words(populated_db):
+    r = populated_db.get("/api/routes")
+    assert r.status_code == 200
+    body = r.json()
+    assert all(set(item) == {"word", "count"} for item in body["origins"] + body["dests"])
+    assert "上海" not in [item["word"] for item in body["origins"]]
+    assert body["dests"] == []
