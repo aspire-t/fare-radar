@@ -240,7 +240,7 @@ async function load() {
 
 $('apply').addEventListener('click', () => { markQuick(''); apply(); });
 $('apply2').addEventListener('click', () => { markQuick(''); apply(); });
-$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { markQuick(''); apply(); } });
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { markQuick(''); apply(); } });
 $('more').addEventListener('click', loadMore);
 $('quick').addEventListener('click', (e) => {
   const btn = e.target.closest('button');
