@@ -216,7 +216,11 @@ async function loadBloggers() {
 
 async function loadRoutes() {
   const r = await fetch('/api/routes');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
   const data = await r.json();
+  if (!Array.isArray(data.origins) || !Array.isArray(data.dests)) {
+    throw new Error('invalid routes response');
+  }
   for (const [id, items] of [['origin', data.origins], ['dest', data.dests]]) {
     items.forEach((item) => {
       const opt = document.createElement('option');
@@ -263,8 +267,12 @@ $('quick').addEventListener('click', (e) => {
   apply();
 });
 
-Promise.all([loadBloggers(), loadRoutes()]).then(load).catch((e) => {
+loadBloggers().then(load).catch((e) => {
   $('count').textContent = '初始化失败：' + e.message;
+  load();
+});
+loadRoutes().catch((e) => {
+  $('count').textContent = '路线选项加载失败：' + e.message;
 });
 setInterval(load, 30000);
 </script>

@@ -20,6 +20,10 @@ ORIGIN_KEYWORDS: tuple[str, ...] = (
     "徐州",
     "义乌",
     "昆山",
+    "江苏",
+    "浙江",
+    "虹桥",
+    "浦东",
     "北京",
     "广州",
     "深圳",
@@ -81,9 +85,16 @@ DEST_KEYWORDS: tuple[str, ...] = (
 SHARED_KEYWORDS: frozenset[str] = frozenset({"香港"})
 
 
+def _dedup_overlaps(matched: list[str]) -> list[str]:
+    return [
+        word for word in matched
+        if not any(word != other and word in other for other in matched)
+    ]
+
+
 def parse_route(title: str) -> tuple[list[str], list[str]]:
     if not title:
         return [], []
     origins = [k for k in ORIGIN_KEYWORDS if k not in SHARED_KEYWORDS and k in title]
     dests = [k for k in DEST_KEYWORDS if k in title]
-    return origins, dests
+    return _dedup_overlaps(origins), _dedup_overlaps(dests)

@@ -34,3 +34,14 @@ def test_dedup_and_order():
 def test_keywords_are_nonempty():
     assert len(ORIGIN_KEYWORDS) > 10
     assert len(DEST_KEYWORDS) > 10
+
+
+def test_overlapping_keywords_keep_longest():
+    origins, _ = parse_route("多城市往返日本")
+    assert "多城市" in origins
+    assert "多城" not in origins
+
+
+def test_missing_region_keywords():
+    for word in ("江苏", "浙江", "虹桥", "浦东"):
+        assert word in ORIGIN_KEYWORDS
