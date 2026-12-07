@@ -99,3 +99,30 @@ def test_notification_uses_blogger_name(fake_source, fake_store, notifier, setti
     run_once(settings, fake_source, fake_store, notifier, sleep=lambda _: None)
     content = notifier.messages[0]["markdown"]["content"]
     assert "博主A" in content and "[杭州往返东京1k8]" in content and "xsec_token=t1" in content
+
+
+def _ts_note(dt, title, token="t"):
+    from zoneinfo import ZoneInfo
+
+    note_id = f"{int(dt.timestamp()):08x}" + "0" * 16
+    return Note(note_id, "4304988717", title, token)
+
+
+def test_backfill_old_notes_not_pushed(fake_source, fake_store, notifier, settings):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("Asia/Shanghai")
+    baseline = _ts_note(datetime(2026, 12, 1, tzinfo=tz), "杭州往返东京1k8")
+    fake_store.mark_blogger_seen("4304988717", [baseline])
+
+    old = _ts_note(datetime(2026, 7, 1, tzinfo=tz), "上海往返东京 旧帖 1k8")
+    new = _ts_note(datetime(2026, 12, 5, tzinfo=tz), "上海往返东京 新帖 1k8")
+    fake_source.notes = [baseline, old, new]
+
+    result = run_once(settings, fake_source, fake_store, notifier, sleep=lambda _: None)
+
+    assert result.new_count == 1
+    content = notifier.messages[0]["markdown"]["content"]
+    assert "新帖" in content and "旧帖" not in content
+    assert fake_store.find_new_notes("4304988717", [old]) == []

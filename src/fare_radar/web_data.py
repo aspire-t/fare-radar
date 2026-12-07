@@ -1,21 +1,8 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, datetime
 
-TZ = ZoneInfo("Asia/Shanghai")
-_MIN_DATE = date(2000, 1, 1)
-
-
-def published_at_from_note_id(note_id: str) -> datetime | None:
-    try:
-        ts = int(note_id[:8], 16)
-        dt = datetime.fromtimestamp(ts, TZ)
-    except (ValueError, TypeError, OSError, OverflowError):
-        return None
-    if dt.date() < _MIN_DATE or dt > datetime.now(TZ) + timedelta(days=1):
-        return None
-    return dt
+from .models import TZ, published_at_from_note_id
 
 
 def filter_notes(

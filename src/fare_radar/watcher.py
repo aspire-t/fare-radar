@@ -9,7 +9,7 @@ from typing import Callable
 
 from .config import Blogger, Settings
 from .filter import has_region, match_scope
-from .models import Note
+from .models import Note, published_at_from_note_id
 from .notifier import build_cards
 from .source import LoginExpiredError, NoteSource, TokenExpiredError
 from .store import Store
@@ -128,6 +128,7 @@ def run_once(
         return _login_alert(notifier)
 
     new_notes: list[Note] = []
+    pushable: list[Note] = []
     failed = 0
     for index, blogger in enumerate(settings.bloggers):
         if index > 0:
@@ -145,7 +146,14 @@ def run_once(
             store.mark_blogger_seen(blogger.user_id, notes)
             continue
 
-        new_notes.extend(store.find_new_notes(blogger.user_id, notes))
+        watermark = store.latest_published_at(blogger.user_id)
+        fresh = store.find_new_notes(blogger.user_id, notes)
+        for note in fresh:
+            published = published_at_from_note_id(note.note_id)
+            if watermark is not None and published is not None and published <= watermark:
+                continue
+            pushable.append(note)
+        new_notes.extend(fresh)
 
     if failed == len(settings.bloggers) and settings.bloggers:
         notifier.send("机票助手 采集失败", [f"本轮 {failed} 个博主全部采集失败，请检查"])
@@ -156,7 +164,7 @@ def run_once(
 
     names = {b.user_id: b.name for b in settings.bloggers}
     # 这些博主本身就是机票号，只要命中江浙沪/节假日范围就推送
-    flight_notes = [note for note in new_notes if match_scope(note.title)]
+    flight_notes = [note for note in pushable if match_scope(note.title)]
     flight_notes = _enrich_missing_region(flight_notes, source)
 
     if flight_notes:

@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Sequence
 
-from .models import Note
+from .models import Note, published_at_from_note_id
 
 
 class Store:
@@ -59,6 +59,17 @@ class Store:
                 ).fetchall()
             }
         return [note for note in notes if note.note_id not in existing]
+
+    def latest_published_at(self, user_id: str) -> datetime | None:
+        with self._connect() as conn:
+            ids = [
+                row[0]
+                for row in conn.execute(
+                    "SELECT note_id FROM notes WHERE blogger_user_id = ?", (user_id,)
+                ).fetchall()
+            ]
+        times = [t for t in (published_at_from_note_id(i) for i in ids) if t is not None]
+        return max(times) if times else None
 
     def commit_notes(self, notes: Sequence[Note]) -> None:
         if not notes:
