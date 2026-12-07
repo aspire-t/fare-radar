@@ -98,6 +98,7 @@
     <div class="row">
       <select id="origin"><option value="">全部出发地</option></select>
       <select id="dest"><option value="">全部目的地</option></select>
+      <select id="travel"><option value="">全部出行时间</option></select>
       <input type="text" id="q" placeholder="搜索标题…">
       <button class="primary" id="apply2">应用</button>
     </div>
@@ -113,7 +114,7 @@
   <button id="more" hidden>加载更多</button>
 </div>
 <script>
-const state = { blogger: '', start: '', end: '', origin: '', dest: '', q: '' };
+const state = { blogger: '', start: '', end: '', origin: '', dest: '', q: '', travel: '' };
 let offset = 0;
 let total = 0;
 
@@ -143,6 +144,7 @@ function render(note) {
     `<div class="top"><span class="stars">${stars}</span>` +
     `<span class="title">${esc(note.title)}</span></div>` +
     `<div class="meta">${esc(note.blogger_name)} · ${esc(fmtDate(note.published_at))}` +
+    (note.travel_label ? ` · 出行 ${esc(note.travel_label)}` : '') +
     `<a href="/go/${encodeURIComponent(note.note_id)}">查看笔记 →</a></div>`;
   return el;
 }
@@ -155,6 +157,7 @@ async function fetchNotes(append, limit) {
   if (state.origin) params.set('origin', state.origin);
   if (state.dest) params.set('dest', state.dest);
   if (state.q) params.set('q', state.q);
+  if (state.travel) params.set('travel', state.travel);
   const r = await fetch('/api/notes?' + params);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
@@ -185,6 +188,7 @@ async function apply() {
   state.origin = $('origin').value;
   state.dest = $('dest').value;
   state.q = $('q').value.trim();
+  state.travel = $('travel').value;
   offset = 0;
   await refresh();
 }
@@ -231,6 +235,19 @@ async function loadRoutes() {
   }
 }
 
+async function loadTravelDates() {
+  const r = await fetch('/api/travel-dates');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const rows = await r.json();
+  if (!Array.isArray(rows)) throw new Error('invalid travel response');
+  rows.forEach((item) => {
+    const opt = document.createElement('option');
+    opt.value = item.value;
+    opt.textContent = `${item.label} (${item.count})`;
+    $('travel').appendChild(opt);
+  });
+}
+
 function markQuick(key) {
   document.querySelectorAll('#quick button').forEach((b) => {
     b.classList.toggle('active', b.dataset.q === key);
@@ -273,6 +290,9 @@ loadBloggers().then(load).catch((e) => {
 });
 loadRoutes().catch((e) => {
   $('count').textContent = '路线选项加载失败：' + e.message;
+});
+loadTravelDates().catch((e) => {
+  $('count').textContent = '出行时间选项加载失败：' + e.message;
 });
 setInterval(load, 30000);
 </script>
