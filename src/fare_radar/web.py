@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 
 from .filter import star_level
 from .routes import DEST_KEYWORDS, ORIGIN_KEYWORDS, parse_route
+from .travel_date import parse_travel_date
 from .web_data import filter_notes, published_at_from_note_id, sort_notes
 
 app = FastAPI(title="fare-radar dashboard")
@@ -60,6 +61,27 @@ def api_bloggers():
     ]
 
 
+@app.get("/api/travel-dates")
+def api_travel_dates():
+    if not _ready():
+        raise HTTPException(status_code=503, detail="not configured")
+    with sqlite3.connect(app.state.db_path) as conn:
+        rows = conn.execute(
+            "SELECT note_id, title FROM notes"
+        ).fetchall()
+    counts: dict[str, tuple[str, int]] = {}
+    for nid, title in rows:
+        td = parse_travel_date(title, published_at_from_note_id(nid))
+        if td is None:
+            continue
+        label, count = counts.get(td.value, (td.label, 0))
+        counts[td.value] = (label, count + 1)
+    return [
+        {"value": value, "label": label, "count": count}
+        for value, (label, count) in sorted(counts.items(), key=lambda kv: -kv[1][1])
+    ]
+
+
 @app.get("/api/routes")
 def api_routes():
     if not _ready():
@@ -93,6 +115,7 @@ def api_notes(
     origin: str = "",
     dest: str = "",
     q: str = "",
+    travel: str = "",
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -134,6 +157,10 @@ def api_notes(
     if q:
         needle = q.lower()
         rows = [row for row in rows if needle in row["title"].lower()]
+    for row in rows:
+        row["_travel"] = parse_travel_date(row["title"], row["published_at"])
+    if travel:
+        rows = [row for row in rows if row["_travel"] and row["_travel"].value == travel]
     rows = sort_notes(rows)
     notes = [
         {
@@ -142,6 +169,7 @@ def api_notes(
             "blogger_name": _name_of(row["blogger_user_id"]),
             "published_at": row["published_at"].isoformat() if row["published_at"] else None,
             "star_level": star_level(f"{row['title']} {row['context']}"),
+            "travel_label": row["_travel"].label if row["_travel"] else None,
         }
         for row in rows[offset : offset + limit]
     ]

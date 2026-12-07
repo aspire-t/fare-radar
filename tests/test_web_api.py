@@ -196,6 +196,37 @@ def test_context_not_in_response(populated_db):
     assert "context" not in r.json()["notes"][0]
 
 
+def test_travel_filter(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("60a000000000000001000000", "x", "27年五一 上海往返日本", "t", "2026-12-02", ""),
+    )
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes", params={"travel": "2027-五一"})
+    assert r.json()["total"] == 1
+
+
+def test_travel_label_matches_filter_value(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute("UPDATE notes SET title=? WHERE note_id=?", ("27年五一 上海往返日本", "609a42f4000000000100956b"))
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes", params={"travel": "2027-五一"})
+    assert r.json()["notes"][0]["travel_label"] == "2027 五一"
+
+
+def test_travel_dates_endpoint(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute("UPDATE notes SET title=? WHERE note_id=?", ("27年五一 上海往返日本", "609a42f4000000000100956b"))
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/travel-dates")
+    assert r.status_code == 200
+    assert {"value": "2027-五一", "label": "2027 五一", "count": 1} in r.json()
+
+
 def test_routes_only_existing_words(populated_db):
     r = populated_db.get("/api/routes")
     assert r.status_code == 200
