@@ -58,19 +58,16 @@ def _find_holiday(title: str) -> str | None:
 
 
 def _find_year(title: str) -> int | None:
-    # 年份必须显式带「年」，或以两位数字紧贴节日名（如「27五一」）
-    m = re.search(r"(20\d{2}|\d{2})年", title)
+    # 四位年份（20xx） anywhere in title；两位年份必须带「年」或紧贴节日，避免把价格当年份
+    m = re.search(r"20\d{2}", title)
+    if m:
+        return int(m.group(0))
+    m = re.search(r"\d{2}年", title)
     if not m:
-        m = re.search(r"(20\d{2}|\d{2})\s*(?=正?" + "|".join(_HOLIDAY_NAMES) + r")", title)
+        m = re.search(r"\d{2}\s*(?=正?(?:" + "|".join(_HOLIDAY_NAMES) + r"))", title)
     if not m:
         return None
-    token = m.group(1)
-    if len(token) == 4:
-        year = int(token)
-    else:
-        year = 2000 + int(token)
-        if not (2026 <= year <= 2030):
-            return None
+    year = 2000 + int(m.group(0)[:2])
     return year if 2026 <= year <= 2030 else None
 
 

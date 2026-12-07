@@ -7,8 +7,13 @@ TZ = ZoneInfo("Asia/Shanghai")
 
 
 def test_explicit_years():
-    for title in ("27年五一 上海往返巴厘岛", "27五一 北京3300往返欧洲", "2027 上海五一直飞"):
-        d = parse_travel_date(title, datetime(2026, 11, 1, tzinfo=TZ))
+    titles = (
+        ("27年五一 上海往返巴厘岛", datetime(2026, 11, 1, tzinfo=TZ)),
+        ("27五一 北京3300往返欧洲", datetime(2026, 11, 1, tzinfo=TZ)),
+        ("2027 上海五一直飞", datetime(2026, 3, 15, tzinfo=TZ)),  # 推断会得 2026，只有显式年份才对
+    )
+    for title, published in titles:
+        d = parse_travel_date(title, published)
         assert d is not None and d.year == 2027 and d.holiday == "五一"
         assert d.value == "2027-五一" and d.label == "2027 五一"
 
