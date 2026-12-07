@@ -102,16 +102,17 @@ def api_notes(
     end_date = _parse_date(end)
     with sqlite3.connect(app.state.db_path) as conn:
         raw = conn.execute(
-            "SELECT note_id, blogger_user_id, title, xsec_token FROM notes"
+            "SELECT note_id, blogger_user_id, title, xsec_token, context FROM notes"
         ).fetchall()
     rows = [
         {
             "note_id": nid,
             "blogger_user_id": uid,
             "title": title,
+            "context": context,
             "published_at": published_at_from_note_id(nid),
         }
-        for nid, uid, title, _token in raw
+        for nid, uid, title, _token, context in raw
     ]
     rows = filter_notes(rows, blogger_id or None, start_date, end_date)
     if origin or dest:
@@ -134,7 +135,7 @@ def api_notes(
             "title": row["title"],
             "blogger_name": _name_of(row["blogger_user_id"]),
             "published_at": row["published_at"].isoformat() if row["published_at"] else None,
-            "star_level": star_level(row["title"]),
+            "star_level": star_level(f"{row['title']} {row['context']}"),
         }
         for row in rows[offset : offset + limit]
     ]

@@ -17,11 +17,11 @@ def populated_db(tmp_path, monkeypatch):
     c = sqlite3.connect(db)
     c.execute(
         "CREATE TABLE notes (note_id TEXT PRIMARY KEY, blogger_user_id TEXT, "
-        "title TEXT, xsec_token TEXT, first_seen_at TEXT)"
+        "title TEXT, xsec_token TEXT, first_seen_at TEXT, context TEXT NOT NULL DEFAULT '')"
     )
     c.execute(
-        "INSERT INTO notes VALUES (?,?,?,?,?)",
-        ("609a42f4000000000100956b", "6123689e000000000100930d", "测试笔记", "SECRET_TOKEN", "2026-12-02T00:00:00"),
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("609a42f4000000000100956b", "6123689e000000000100930d", "测试笔记", "SECRET_TOKEN", "2026-12-02T00:00:00", ""),
     )
     c.commit()
     c.close()
@@ -58,8 +58,8 @@ def test_api_response_has_no_token(populated_db):
 def test_unknown_blogger_falls_back_to_id(populated_db):
     c = sqlite3.connect(str(app.state.db_path))
     c.execute(
-        "INSERT INTO notes VALUES (?,?,?,?,?)",
-        ("60a000000000000001000000", "deadbeef0000000000000000", "无名博主笔记", "t", "2026-12-02"),
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("60a000000000000001000000", "deadbeef0000000000000000", "无名博主笔记", "t", "2026-12-02", ""),
     )
     c.commit()
     c.close()
@@ -78,11 +78,11 @@ def test_blank_name_falls_back_to_id(tmp_path, monkeypatch):
     c = sqlite3.connect(db)
     c.execute(
         "CREATE TABLE notes (note_id TEXT PRIMARY KEY, blogger_user_id TEXT, "
-        "title TEXT, xsec_token TEXT, first_seen_at TEXT)"
+        "title TEXT, xsec_token TEXT, first_seen_at TEXT, context TEXT NOT NULL DEFAULT '')"
     )
     c.execute(
-        "INSERT INTO notes VALUES (?,?,?,?,?)",
-        ("609a42f4000000000100956b", "deadbeef0000000000000000", "测试", "t", "2026-12-02"),
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("609a42f4000000000100956b", "deadbeef0000000000000000", "测试", "t", "2026-12-02", ""),
     )
     c.commit()
     c.close()
@@ -118,8 +118,8 @@ def test_root_serves_html(populated_db):
 def test_route_params(populated_db):
     c = sqlite3.connect(str(app.state.db_path))
     c.execute(
-        "INSERT INTO notes VALUES (?,?,?,?,?)",
-        ("60a000000000000001000000", "6123689e000000000100930d", "上海往返日本 2600", "t", "2026-12-02"),
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("60a000000000000001000000", "6123689e000000000100930d", "上海往返日本 2600", "t", "2026-12-02", ""),
     )
     c.commit()
     c.close()
@@ -131,8 +131,8 @@ def test_route_params(populated_db):
 def test_route_params_combine_with_existing_filters(populated_db):
     c = sqlite3.connect(str(app.state.db_path))
     c.execute(
-        "INSERT INTO notes VALUES (?,?,?,?,?)",
-        ("60a000000000000001000000", "6123689e000000000100930d", "上海往返日本 2600", "t", "2026-12-02"),
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("60a000000000000001000000", "6123689e000000000100930d", "上海往返日本 2600", "t", "2026-12-02", ""),
     )
     c.commit()
     c.close()
@@ -151,12 +151,30 @@ def test_q_is_case_insensitive(populated_db):
     assert populated_db.get("/api/notes", params={"q": "peach"}).json()["total"] == 0
     c = sqlite3.connect(str(app.state.db_path))
     c.execute(
-        "INSERT INTO notes VALUES (?,?,?,?,?)",
-        ("60a000000000000001000000", "x", "Peach促销", "t", "2026-12-02"),
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("60a000000000000001000000", "x", "Peach促销", "t", "2026-12-02", ""),
     )
     c.commit()
     c.close()
     assert populated_db.get("/api/notes", params={"q": "peach"}).json()["total"] == 1
+
+
+def test_star_level_uses_context_in_api(populated_db):
+    from fare_radar.filter import star_level
+
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute("UPDATE notes SET context=? WHERE note_id=?", ("正国庆 上海出发", "609a42f4000000000100956b"))
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes")
+    note = r.json()["notes"][0]
+    assert star_level("测试笔记") == 1
+    assert note["star_level"] == 5
+
+
+def test_context_not_in_response(populated_db):
+    r = populated_db.get("/api/notes")
+    assert "context" not in r.json()["notes"][0]
 
 
 def test_routes_only_existing_words(populated_db):
