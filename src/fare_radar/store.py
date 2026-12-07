@@ -27,6 +27,9 @@ class Store:
                 "xsec_token TEXT, "
                 "first_seen_at TEXT)"
             )
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(notes)").fetchall()}
+            if "context" not in cols:
+                conn.execute("ALTER TABLE notes ADD COLUMN context TEXT NOT NULL DEFAULT ''")
 
     def is_known_blogger(self, user_id: str) -> bool:
         with self._connect() as conn:
@@ -42,9 +45,9 @@ class Store:
             for note in notes:
                 conn.execute(
                     "INSERT OR IGNORE INTO notes "
-                    "(note_id, blogger_user_id, title, xsec_token, first_seen_at) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (note.note_id, user_id, note.title, note.xsec_token, now),
+                    "(note_id, blogger_user_id, title, xsec_token, first_seen_at, context) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (note.note_id, user_id, note.title, note.xsec_token, now, note.context),
                 )
 
     def find_new_notes(self, user_id: str, notes: Sequence[Note]) -> list[Note]:
@@ -79,7 +82,7 @@ class Store:
             for note in notes:
                 conn.execute(
                     "INSERT OR IGNORE INTO notes "
-                    "(note_id, blogger_user_id, title, xsec_token, first_seen_at) "
-                    "VALUES (?, ?, ?, ?, ?)",
-                    (note.note_id, note.blogger_user_id, note.title, note.xsec_token, now),
+                    "(note_id, blogger_user_id, title, xsec_token, first_seen_at, context) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (note.note_id, note.blogger_user_id, note.title, note.xsec_token, now, note.context),
                 )
