@@ -83,6 +83,96 @@ def test_fetches_detail_only_when_title_lacks_region(tmp_path, settings):
     assert calls == ["n2"]
 
 
+def test_enrich_condition_holiday_without_region(tmp_path, settings):
+    store = _setup(tmp_path)
+    calls = []
+
+    class Source:
+        def check_login(self):
+            return True
+
+        def list_notes(self, b):
+            return [Note("n1", UID, "国庆澳洲悉尼", "t1")]
+
+        def refresh_token(self, b):
+            return None
+
+        def get_note_detail(self, note):
+            calls.append(note.note_id)
+            return "上海出发 往返悉尼"
+
+    run_once(settings, Source(), store, RecordingNotifier(), sleep=lambda _: None)
+    assert calls == ["n1"]
+
+
+def test_enrich_condition_no_holiday_no_region(tmp_path, settings):
+    store = _setup(tmp_path)
+    calls = []
+
+    class Source:
+        def check_login(self):
+            return True
+
+        def list_notes(self, b):
+            return [Note("n2", UID, "2.3K直飞往返悉尼", "t2")]
+
+        def refresh_token(self, b):
+            return None
+
+        def get_note_detail(self, note):
+            calls.append(note.note_id)
+            return "上海出发"
+
+    run_once(settings, Source(), store, RecordingNotifier(), sleep=lambda _: None)
+    assert calls == []
+
+
+def test_enrich_condition_has_region(tmp_path, settings):
+    store = _setup(tmp_path)
+    calls = []
+
+    class Source:
+        def check_login(self):
+            return True
+
+        def list_notes(self, b):
+            return [Note("n3", UID, "国庆上海往返悉尼", "t3")]
+
+        def refresh_token(self, b):
+            return None
+
+        def get_note_detail(self, note):
+            calls.append(note.note_id)
+            return "whatever"
+
+    run_once(settings, Source(), store, RecordingNotifier(), sleep=lambda _: None)
+    assert calls == []
+
+
+def test_context_is_persisted(tmp_path, settings):
+    store = _setup(tmp_path)
+
+    class Source:
+        def check_login(self):
+            return True
+
+        def list_notes(self, b):
+            return [Note("n1", UID, "国庆澳洲悉尼", "t1")]
+
+        def refresh_token(self, b):
+            return None
+
+        def get_note_detail(self, note):
+            return "上海出发 往返悉尼"
+
+    run_once(settings, Source(), store, RecordingNotifier(), sleep=lambda _: None)
+    import sqlite3
+
+    c = sqlite3.connect(store.db_path)
+    assert c.execute("SELECT context FROM notes WHERE note_id='n1'").fetchone()[0] == "上海出发 往返悉尼"
+    c.close()
+
+
 def test_detail_failure_falls_back_to_title(tmp_path, settings):
     store = _setup(tmp_path)
 

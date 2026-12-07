@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Callable
 
 from .config import Blogger, Settings
-from .filter import has_region, match_scope
+from .filter import HOLIDAY_KEYWORDS, has_region, match_scope
 from .models import Note, published_at_from_note_id
 from .notifier import build_cards
 from .source import LoginExpiredError, NoteSource, TokenExpiredError
@@ -98,10 +98,10 @@ def fetch_with_retry(
 
 
 def _enrich_missing_region(notes: list[Note], source: NoteSource) -> list[Note]:
-    """标题里没有地区词时，抓一次正文补上，用于提升星级判定。"""
+    """标题有节假日但无地区词时，抓一次正文补上，用于提升星级判定。"""
     enriched: list[Note] = []
     for note in notes:
-        if has_region(note.title):
+        if has_region(note.title) or not any(k in note.title for k in HOLIDAY_KEYWORDS):
             enriched.append(note)
             continue
         try:
@@ -162,10 +162,15 @@ def run_once(
     if not new_notes:
         return RunResult(0, False)
 
+    # 对全部新入库笔记抓正文，让 context 一并入库；推送子集从 enrich 结果里取
+    enriched = _enrich_missing_region(new_notes, source)
+
     names = {b.user_id: b.name for b in settings.bloggers}
-    # 这些博主本身就是机票号，只要命中江浙沪/节假日范围就推送
-    flight_notes = [note for note in pushable if match_scope(note.title)]
-    flight_notes = _enrich_missing_region(flight_notes, source)
+    pushable_ids = {note.note_id for note in pushable}
+    flight_notes = [
+        note for note in enriched
+        if note.note_id in pushable_ids and match_scope(note.title)
+    ]
 
     if flight_notes:
         title = f"机票助手 发现 {len(flight_notes)} 条机票信息"
@@ -176,5 +181,5 @@ def run_once(
             log.warning("notification failed: %s", exc)
             return RunResult(0, False)
 
-    store.commit_notes(new_notes)
+    store.commit_notes(enriched)
     return RunResult(len(flight_notes), False)
