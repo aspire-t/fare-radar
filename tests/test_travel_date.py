@@ -1,0 +1,46 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from fare_radar.travel_date import parse_travel_date
+
+TZ = ZoneInfo("Asia/Shanghai")
+
+
+def test_explicit_years():
+    for title in ("27年五一 上海往返巴厘岛", "27五一 北京3300往返欧洲", "2027 上海五一直飞"):
+        d = parse_travel_date(title, datetime(2026, 11, 1, tzinfo=TZ))
+        assert d is not None and d.year == 2027 and d.holiday == "五一"
+        assert d.value == "2027-五一" and d.label == "2027 五一"
+
+
+def test_normalized_zheng_holiday():
+    d = parse_travel_date("正国庆 北京中亚直飞2600", datetime(2026, 11, 1, tzinfo=TZ))
+    assert d.holiday == "国庆" and d.label == "2027 国庆"
+
+
+def test_infer_year_future_holiday():
+    d = parse_travel_date("五一 上海往返东京", datetime(2026, 11, 1, tzinfo=TZ))
+    assert d.year == 2027 and d.holiday == "五一"
+
+
+def test_infer_year_past_holiday():
+    d = parse_travel_date("五一 上海往返东京", datetime(2026, 1, 15, tzinfo=TZ))
+    assert d.year == 2026 and d.holiday == "五一"
+
+
+def test_multiple_holidays_take_first():
+    d = parse_travel_date("27年元旦五一往返伦敦", datetime(2026, 11, 1, tzinfo=TZ))
+    assert d.holiday == "元旦"
+
+
+def test_no_holiday():
+    assert parse_travel_date("2.3K直飞往返悉尼", None) is None
+
+
+def test_no_published_at_no_explicit_year():
+    assert parse_travel_date("五一 上海往返东京", None) is None
+
+
+def test_price_not_treated_as_year():
+    d = parse_travel_date("正国庆 北京中亚直飞2600", datetime(2026, 11, 1, tzinfo=TZ))
+    assert d.year == 2027
