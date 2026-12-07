@@ -101,9 +101,15 @@ def api_notes(
     start_date = _parse_date(start)
     end_date = _parse_date(end)
     with sqlite3.connect(app.state.db_path) as conn:
-        raw = conn.execute(
+        has_context = "context" in {
+            row[1] for row in conn.execute("PRAGMA table_info(notes)").fetchall()
+        }
+        select = (
             "SELECT note_id, blogger_user_id, title, xsec_token, context FROM notes"
-        ).fetchall()
+            if has_context
+            else "SELECT note_id, blogger_user_id, title, xsec_token, '' FROM notes"
+        )
+        raw = conn.execute(select).fetchall()
     rows = [
         {
             "note_id": nid,

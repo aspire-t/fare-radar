@@ -159,6 +159,25 @@ def test_q_is_case_insensitive(populated_db):
     assert populated_db.get("/api/notes", params={"q": "peach"}).json()["total"] == 1
 
 
+def test_api_notes_works_without_context_column(tmp_path, monkeypatch):
+    static_dir = tmp_path / "static"
+    static_dir.mkdir()
+    (static_dir / "index.html").write_text("<html></html>")
+    monkeypatch.setattr("fare_radar.web.__file__", str(tmp_path / "web.py"))
+    db = tmp_path / "legacy.sqlite3"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE notes (note_id TEXT PRIMARY KEY, blogger_user_id TEXT, title TEXT, xsec_token TEXT, first_seen_at TEXT)")
+    c.execute("INSERT INTO notes VALUES ('609a42f4000000000100956b','u1','旧帖','t','2026-12-02')")
+    c.commit()
+    c.close()
+    cfg = tmp_path / "bloggers.yaml"
+    cfg.write_text("bloggers: []\n")
+    configure(db, cfg)
+    r = TestClient(app).get("/api/notes")
+    assert r.status_code == 200
+    assert r.json()["total"] == 1
+
+
 def test_star_level_uses_context_in_api(populated_db):
     from fare_radar.filter import star_level
 
