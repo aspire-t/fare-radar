@@ -196,6 +196,70 @@ def test_context_not_in_response(populated_db):
     assert "context" not in r.json()["notes"][0]
 
 
+def test_weighted_time_beats_star(populated_db):
+    import sqlite3
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from datetime import timedelta
+
+    tz = ZoneInfo("Asia/Shanghai")
+    now = datetime.now(tz)
+    today_hex = format(int(now.timestamp()), "08x")
+    five_days_hex = format(int((now - timedelta(days=5)).timestamp()), "08x")
+    c = sqlite3.connect(str(app.state.db_path))
+    # 5 天前 5★（score = 10 + 12 - 4 = 18）vs 今天 1★（score = 2 + 12 = 14）
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        (five_days_hex + "0000000000000001", "x", "正国庆上海往返东京5k", "t", "2026-12-03", ""),
+    )
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        (today_hex + "0000000000000000", "x", "普通笔记 1 星", "t", "2026-12-08", ""),
+    )
+    c.commit()
+    c.close()
+    # 时间排序下今天的 1★ 在前；加权排序下 5 天前的 5★ 应压过它
+    r = populated_db.get("/api/notes", params={"sort": "smart"})
+    assert r.json()["notes"][0]["star_level"] == 5
+    r = populated_db.get("/api/notes")
+    assert r.json()["notes"][0]["star_level"] == 1
+
+
+def test_weighted_old_posts_by_star(populated_db):
+    import sqlite3
+
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("600000000000000000000000", "x", "正国庆上海往返东京5k", "t", "2020-01-01", ""),
+    )
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes", params={"sort": "smart"})
+    assert [n["star_level"] for n in r.json()["notes"]] == [5, 1]
+
+
+def test_sort_star_alias(populated_db):
+    assert populated_db.get("/api/notes", params={"sort": "star"}).status_code == 200
+
+
+def test_weighted_ties_by_time(populated_db):
+    import sqlite3
+
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("60b000000000000000000000", "x", "普通笔记两条", "t", "2026-12-02", ""),
+    )
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes", params={"sort": "smart"})
+    assert [n["note_id"] for n in r.json()["notes"]] == [
+        "60b000000000000000000000", "609a42f4000000000100956b"
+    ]
+
+
 def test_sort_star(populated_db):
     c = sqlite3.connect(str(app.state.db_path))
     # 5 星笔记发布时间早于现有 1 星笔记（609a → 2021-05）

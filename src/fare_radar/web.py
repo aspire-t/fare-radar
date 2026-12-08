@@ -164,9 +164,20 @@ def api_notes(
         row["_star"] = star_level(f"{row['title']} {row['context']}")
     if travel:
         rows = [row for row in rows if row["_travel"] and row["_travel"].value == travel]
-    if sort == "star":
+    if sort in ("smart", "star"):
+        now = datetime.now(TZ)
+
+        def sort_score(r):
+            pub = r["published_at"]
+            age_days = (now - pub).total_seconds() / 86400 if pub else 999
+            freshness = max(0.0, 12.0 - age_days * 0.8)
+            return r["_star"] * 2 + freshness
+
         rows.sort(
-            key=lambda r: (r["_star"], r["published_at"] or datetime.min.replace(tzinfo=TZ)),
+            key=lambda r: (
+                sort_score(r),
+                r["published_at"] or datetime.min.replace(tzinfo=TZ),
+            ),
             reverse=True,
         )
     else:
