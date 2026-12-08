@@ -99,6 +99,10 @@
       <select id="origin"><option value="">全部出发地</option></select>
       <select id="dest"><option value="">全部目的地</option></select>
       <select id="travel"><option value="">全部出行时间</option></select>
+      <select id="sort">
+        <option value="time">发布时间</option>
+        <option value="star">星级优先</option>
+      </select>
       <input type="text" id="q" placeholder="搜索标题…">
       <button class="primary" id="apply2">应用</button>
     </div>
@@ -114,7 +118,7 @@
   <button id="more" hidden>加载更多</button>
 </div>
 <script>
-const state = { blogger: '', start: '', end: '', origin: '', dest: '', q: '', travel: '' };
+const state = { blogger: '', start: '', end: '', origin: '', dest: '', q: '', travel: '', sort: 'time' };
 let offset = 0;
 let total = 0;
 
@@ -158,6 +162,7 @@ async function fetchNotes(append, limit) {
   if (state.dest) params.set('dest', state.dest);
   if (state.q) params.set('q', state.q);
   if (state.travel) params.set('travel', state.travel);
+  params.set('sort', state.sort);
   const r = await fetch('/api/notes?' + params);
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
@@ -189,6 +194,7 @@ async function apply() {
   state.dest = $('dest').value;
   state.q = $('q').value.trim();
   state.travel = $('travel').value;
+  state.sort = $('sort').value;
   offset = 0;
   await refresh();
 }
