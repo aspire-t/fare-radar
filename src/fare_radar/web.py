@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, RedirectResponse
 
 from .filter import star_level
+from .models import TZ
 from .routes import DEST_KEYWORDS, ORIGIN_KEYWORDS, parse_route
 from .travel_date import parse_travel_date
 from .web_data import filter_notes, published_at_from_note_id, sort_notes
@@ -116,6 +117,7 @@ def api_notes(
     dest: str = "",
     q: str = "",
     travel: str = "",
+    sort: str = "",
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -159,16 +161,23 @@ def api_notes(
         rows = [row for row in rows if needle in row["title"].lower()]
     for row in rows:
         row["_travel"] = parse_travel_date(row["title"], row["published_at"])
+        row["_star"] = star_level(f"{row['title']} {row['context']}")
     if travel:
         rows = [row for row in rows if row["_travel"] and row["_travel"].value == travel]
-    rows = sort_notes(rows)
+    if sort == "star":
+        rows.sort(
+            key=lambda r: (r["_star"], r["published_at"] or datetime.min.replace(tzinfo=TZ)),
+            reverse=True,
+        )
+    else:
+        rows = sort_notes(rows)
     notes = [
         {
             "note_id": row["note_id"],
             "title": row["title"],
             "blogger_name": _name_of(row["blogger_user_id"]),
             "published_at": row["published_at"].isoformat() if row["published_at"] else None,
-            "star_level": star_level(f"{row['title']} {row['context']}"),
+            "star_level": row["_star"],
             "travel_label": row["_travel"].label if row["_travel"] else None,
         }
         for row in rows[offset : offset + limit]

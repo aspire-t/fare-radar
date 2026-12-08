@@ -196,6 +196,55 @@ def test_context_not_in_response(populated_db):
     assert "context" not in r.json()["notes"][0]
 
 
+def test_sort_star(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    # 5 星笔记发布时间早于现有 1 星笔记（609a → 2021-05）
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("600000000000000000000000", "x", "正国庆上海往返东京5k", "t", "2020-01-01", ""),
+    )
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes", params={"sort": "star"})
+    levels = [n["star_level"] for n in r.json()["notes"]]
+    assert levels == [5, 1]
+    # 默认按时间：1 星（新）在前，5 星（旧）在后
+    r = populated_db.get("/api/notes")
+    assert [n["star_level"] for n in r.json()["notes"]] == [1, 5]
+
+
+def test_sort_star_ties_by_time(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    # 5 星最早；两条 1 星中 60b(2021-05-29) 比 609a(2021-05-11) 新
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("600000000000000000000000", "x", "正国庆上海往返东京5k", "t", "2020-01-01", ""),
+    )
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("60b000000000000000000000", "x", "普通笔记两条", "t", "2026-12-02", ""),
+    )
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes", params={"sort": "star"})
+    ids = [n["note_id"] for n in r.json()["notes"]]
+    assert ids == ["600000000000000000000000", "60b000000000000000000000", "609a42f4000000000100956b"]
+
+
+def test_sort_time_default_and_invalid(populated_db):
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("60b000000000000000000000", "x", "正国庆上海往返东京5k", "t", "2026-12-02", ""),
+    )
+    c.commit()
+    c.close()
+    for params in ({}, {"sort": "bogus"}):
+        r = populated_db.get("/api/notes", params=params)
+        ids = [n["note_id"] for n in r.json()["notes"]]
+        assert ids == ["60b000000000000000000000", "609a42f4000000000100956b"]
+
+
 def test_travel_filter(populated_db):
     c = sqlite3.connect(str(app.state.db_path))
     c.execute(
