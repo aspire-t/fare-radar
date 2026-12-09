@@ -64,6 +64,22 @@ nohup .venv/bin/python -m fare_radar >> fare-radar.log 2>&1 &
 
 如需监控，请手动确认其主页 URL 中的 24 位十六进制 `user_id` 和 `xsec_token`，填入 `config/bloggers.yaml` 对应条目。
 
+## 广告过滤
+
+推送前用 LLM 判断笔记是否在推广某个 App，是广告则跳过推送，但仍照常入库、照常在看板显示。**默认关闭**，行为与以前完全一致。
+
+启用需要在容器环境里配置三个变量：
+
+```bash
+export FR_LLM_ENDPOINT=http://host.docker.internal:7863/v1   # WorkBuddy2API（OpenAI 兼容）
+export FR_LLM_API_KEY=<你的 API key>                          # 不写进仓库文件
+export FR_LLM_MODEL=cn:glm-5.3-flash                          # 可省略，这是默认值
+```
+
+`FR_LLM_ENDPOINT` 为空即关闭。`docker-compose.yml` 已通过 `extra_hosts` 让容器能访问宿主机的 7863 端口。
+
+只对即将推送的笔记判断；正文缺失时会补抓一次。API 失败、超时或拿不准时一律推送（不误杀）。判断逻辑只有一次轻量请求，超时 5 秒。
+
 ## 数据看板
 
 浏览器打开 `http://127.0.0.1:8090` 查看入库笔记。只监听本机，不对外暴露。
