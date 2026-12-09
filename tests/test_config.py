@@ -45,3 +45,29 @@ def test_empty_webhook_url_allowed(tmp_path):
     env = {"FR_WEBHOOK_PLATFORM": "wecom", "FR_WEBHOOK_URL": ""}
     s = load_settings(tmp_path, env)
     assert s.webhook_url == ""
+
+
+def test_llm_settings_from_env(tmp_path):
+    (tmp_path / "bloggers.yaml").write_text(
+        "bloggers:\n  - handle: X\n    user_id: '430498871700000000000000'\n"
+        "    name: X\n    xsec_token: t\n", encoding="utf-8",
+    )
+    s = load_settings(tmp_path, {
+        "FR_LLM_ENDPOINT": "http://host.docker.internal:7863/v1",
+        "FR_LLM_MODEL": "cn:glm-5.3-flash",
+        "FR_LLM_API_KEY": "sk-test",
+    })
+    assert s.llm_endpoint == "http://host.docker.internal:7863/v1"
+    assert s.llm_model == "cn:glm-5.3-flash"
+    assert s.llm_api_key == "sk-test"
+
+
+def test_llm_settings_defaults(tmp_path):
+    (tmp_path / "bloggers.yaml").write_text(
+        "bloggers:\n  - handle: X\n    user_id: '430498871700000000000000'\n"
+        "    name: X\n    xsec_token: t\n", encoding="utf-8",
+    )
+    s = load_settings(tmp_path, {})
+    assert s.llm_endpoint == ""
+    assert s.llm_model == "cn:glm-5.3-flash"
+    assert s.llm_api_key is None

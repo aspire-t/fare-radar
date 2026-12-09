@@ -31,6 +31,11 @@ services:
       FR_QUIET_START: ${FR_QUIET_START:-1}
       FR_QUIET_END: ${FR_QUIET_END:-8}
       FR_TIMEZONE: ${FR_TIMEZONE:-Asia/Shanghai}
+      FR_LLM_ENDPOINT: ${FR_LLM_ENDPOINT:-}
+      FR_LLM_MODEL: ${FR_LLM_MODEL:-cn:glm-5.3-flash}
+      FR_LLM_API_KEY: ${FR_LLM_API_KEY:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - ./config/bloggers.yaml:/app/config/bloggers.yaml:ro
       - ./docker-data/watch:/app/data

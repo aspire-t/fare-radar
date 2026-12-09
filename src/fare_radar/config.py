@@ -96,4 +96,7 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
         quiet_start=_hour("FR_QUIET_START", 1),
         quiet_end=_hour("FR_QUIET_END", 8),
         timezone=env.get("FR_TIMEZONE", "Asia/Shanghai"),
+        llm_endpoint=env.get("FR_LLM_ENDPOINT", "").strip(),
+        llm_model=env.get("FR_LLM_MODEL", "cn:glm-5.3-flash").strip(),
+        llm_api_key=env.get("FR_LLM_API_KEY") or None,
     )
