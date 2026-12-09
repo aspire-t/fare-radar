@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import random
+import re
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
@@ -110,7 +111,8 @@ def _enrich_missing_region(notes: list[Note], source: NoteSource) -> list[Note]:
             log.warning("detail failed for %s: %s", note.note_id, exc)
             enriched.append(note)
             continue
-        enriched.append(replace(note, context=desc))
+        clean = re.sub(r"#[^#\n]+#", "", desc)
+        enriched.append(replace(note, context=clean))
     return enriched
 
 

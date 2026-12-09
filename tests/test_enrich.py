@@ -173,6 +173,36 @@ def test_context_is_persisted(tmp_path, settings):
     c.close()
 
 
+def test_hashtags_stripped_from_context(tmp_path, settings):
+    store = _setup(tmp_path)
+    stored = {}
+
+    class Source:
+        def check_login(self):
+            return True
+
+        def list_notes(self, b):
+            return [Note("n1", UID, "春节不请假 2k2 往返北海道！香港出发", "t1")]
+
+        def refresh_token(self, b):
+            return None
+
+        def get_note_detail(self, note):
+            return "星宇航空正春节又放出低价票！#上海出发[话题]# #北海道[话题]#"
+
+    class Capture:
+        def send(self, title, lines):
+            pass
+
+        def send_notes(self, title, notes, names):
+            stored["context"] = notes[0].context
+
+    run_once(settings, Source(), store, Capture(), sleep=lambda _: None)
+    assert "上海" not in stored["context"]
+    assert "#" not in stored["context"]
+    assert "正春节" in stored["context"]
+
+
 def test_detail_failure_falls_back_to_title(tmp_path, settings):
     store = _setup(tmp_path)
 
