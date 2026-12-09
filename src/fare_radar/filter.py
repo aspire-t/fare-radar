@@ -158,8 +158,9 @@ def star_level(title: str) -> int:
 
     5★ 正节日 且 上海
     4★ (正节日 且 江浙沪) 或 (不请假 且 上海)
+    3★ 正节日（无论出发地）
     2★ 节假日 且 (上海 或 江浙沪)
-    1★ 其余（含正节日但外地起飞，不显示星）
+    1★ 其余
     """
     if not title:
         return 1
@@ -173,6 +174,8 @@ def star_level(title: str) -> int:
         return 5
     if (has_zheng and has_jzh) or (has_no_leave and has_shanghai):
         return 4
+    if has_zheng:
+        return 3
     if has_holiday and (has_shanghai or has_jzh):
         return 2
     return 1

@@ -18,9 +18,10 @@ def test_four_stars_no_leave_plus_shanghai():
     assert star_level("国庆不请假 上海往返巴黎") == 4
 
 
-def test_zheng_outside_region_has_no_star():
-    # 正节日但外地起飞：不再给 3 星，降为无星
-    assert star_level("正春节 北京俄罗斯2800") == 1
+def test_zheng_outside_region_gets_three_stars():
+    # 正节日但外地起飞：给 3 星
+    assert star_level("正春节 北京俄罗斯2800") == 3
+    assert star_level("正国庆日本东京") == 3
 
 
 def test_two_stars_holiday_plus_region():
@@ -51,5 +52,5 @@ def test_card_renders_two_stars():
     assert _card("27年五一 上海往返巴厘岛 2600").startswith("**⭐⭐")
 
 
-def test_card_no_star_for_level_one():
-    assert _card("正春节 北京俄罗斯2800").startswith("**正春节")
+def test_card_renders_three_stars_for_zheng_outside():
+    assert _card("正春节 北京俄罗斯2800").startswith("**⭐⭐⭐")
