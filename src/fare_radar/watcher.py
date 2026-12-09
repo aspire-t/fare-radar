@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
+from .ad_filter import is_ad
 from .config import Blogger, Settings
 from .filter import HOLIDAY_KEYWORDS, has_region, match_scope
 from .models import Note, published_at_from_note_id
@@ -116,12 +117,42 @@ def _enrich_missing_region(notes: list[Note], source: NoteSource) -> list[Note]:
     return enriched
 
 
+def _filter_ads(
+    flight_notes: list[Note],
+    source: NoteSource,
+    settings: Settings,
+    enriched: list[Note],
+    client,
+) -> tuple[list[Note], list[Note]]:
+    """补抓缺失正文并过滤广告；任何失败都保留原笔记（不误杀）。"""
+    checked: list[Note] = []
+    for note in flight_notes:
+        current = note
+        if not current.context:
+            try:
+                desc = source.get_note_detail(current)
+            except Exception as exc:
+                log.warning("ad detail failed for %s: %s", note.note_id, exc)
+            else:
+                clean = re.sub(r"#[^#\n]+#", "", desc)
+                current = replace(current, context=clean)
+                enriched = [
+                    current if item.note_id == current.note_id else item
+                    for item in enriched
+                ]
+        if current.context and is_ad(current, settings, client):
+            continue
+        checked.append(current)
+    return checked, enriched
+
+
 def run_once(
     settings: Settings,
     source: NoteSource,
     store: Store,
     notifier,
     sleep: Callable[[float], None] = time.sleep,
+    llm_client=None,
 ) -> RunResult:
     try:
         if not source.check_login():
@@ -173,6 +204,10 @@ def run_once(
         note for note in enriched
         if note.note_id in pushable_ids and match_scope(note.title)
     ]
+
+    if settings.llm_endpoint and flight_notes:
+        flight_notes, enriched = _filter_ads(
+            flight_notes, source, settings, enriched, llm_client)
 
     if flight_notes:
         title = f"机票助手 发现 {len(flight_notes)} 条机票信息"
