@@ -1,0 +1,93 @@
+import httpx
+import pytest
+
+from fare_radar.ad_filter import is_ad
+from fare_radar.config import Blogger, Settings
+from fare_radar.models import Note
+
+
+@pytest.fixture
+def settings():
+    return Settings(
+        bloggers=[Blogger("h", "4304988717" + "0" * 12, "n", "tok")],
+        interval_seconds=1800, webhook_platform="wecom", webhook_url="https://h",
+        webhook_secret=None, db_path=None,
+        llm_endpoint="http://llm/v1", llm_model="cn:glm-5.3-flash", llm_api_key="sk-test",
+    )
+
+
+@pytest.fixture
+def note():
+    return Note("609a42f4000000000100956b", "4304988717" + "0" * 12,
+                "五一机票", "tok", "下载携程App立减100")
+
+
+class FakeClient:
+    def __init__(self, response=None, exc=None):
+        self.response, self.exc, self.calls = response, exc, []
+
+    def post(self, url, **kwargs):
+        self.calls.append((url, kwargs))
+        if self.exc:
+            raise self.exc
+        return self.response
+
+
+def response_with(content):
+    return httpx.Response(200, json={"choices": [{"message": {"content": content}}]})
+
+
+def test_yes_returns_true(note, settings):
+    client = FakeClient(response_with("YES"))
+    assert is_ad(note, settings, client) is True
+
+
+def test_no_returns_false(note, settings):
+    client = FakeClient(response_with("NO"))
+    assert is_ad(note, settings, client) is False
+
+
+def test_lowercase_yes_returns_true(note, settings):
+    client = FakeClient(response_with(" yes \n"))
+    assert is_ad(note, settings, client) is True
+
+
+def test_verbose_answer_does_not_filter(note, settings):
+    client = FakeClient(response_with("YES. 这条是广告"))
+    assert is_ad(note, settings, client) is False
+
+
+def test_api_error_does_not_filter(note, settings):
+    client = FakeClient(exc=httpx.TimeoutException("timeout"))
+    assert is_ad(note, settings, client) is False
+
+
+def test_empty_context_still_calls_llm(note, settings):
+    client = FakeClient(response_with("NO"))
+    blank = Note(note.note_id, note.blogger_user_id, note.title, note.xsec_token, "")
+    assert is_ad(blank, settings, client) is False
+    assert len(client.calls) == 1
+
+
+def test_request_shape(note, settings):
+    client = FakeClient(response_with("NO"))
+    is_ad(note, settings, client)
+    url, kwargs = client.calls[0]
+    assert url == "http://llm/v1/chat/completions"
+    assert kwargs["headers"]["Authorization"] == "Bearer sk-test"
+    assert kwargs["json"]["model"] == "cn:glm-5.3-flash"
+    assert kwargs["json"]["max_tokens"] == 20
+    assert kwargs["timeout"] == 5.0
+    system = kwargs["json"]["messages"][0]["content"]
+    user = kwargs["json"]["messages"][1]["content"]
+    assert "只回答 YES 或 NO" in system
+    assert "标题：五一机票" in user
+    assert "下载携程App立减100" in user
+
+
+def test_no_api_key_sends_no_auth_header(note, settings):
+    from dataclasses import replace
+    no_key = replace(settings, llm_api_key=None)
+    client = FakeClient(response_with("NO"))
+    is_ad(note, no_key, client)
+    assert "Authorization" not in client.calls[0][1]["headers"]

@@ -33,6 +33,9 @@ class Settings:
     quiet_start: int = 1
     quiet_end: int = 8
     timezone: str = "Asia/Shanghai"
+    llm_endpoint: str = ""
+    llm_model: str = "cn:glm-5.3-flash"
+    llm_api_key: str | None = None
 
 
 def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:

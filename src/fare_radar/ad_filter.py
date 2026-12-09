@@ -1,0 +1,46 @@
+from __future__ import annotations
+
+import logging
+
+import httpx
+
+from .config import Settings
+from .models import Note
+
+log = logging.getLogger(__name__)
+
+SYSTEM_PROMPT = """你是小红书机票笔记审核员。判断笔记是否在推广某个 App/应用/平台。
+广告的定义：明确推荐用户下载、注册、使用某个 App 或网站来订票，或提到某平台名称并引导使用。
+以下不算广告：
+- 只是提到自己在某平台看到价格（「某程上看到的」）
+- 航司官方促销、信用卡活动
+- 纯票价分享，没有引导使用某应用
+只回答 YES 或 NO。拿不准时回答 NO。"""
+
+
+def is_ad(note: Note, settings: Settings, client=None) -> bool:
+    if client is None:
+        client = httpx.Client()
+    headers = {"Content-Type": "application/json"}
+    if settings.llm_api_key:
+        headers["Authorization"] = f"Bearer {settings.llm_api_key}"
+    body = {
+        "model": settings.llm_model,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": f"标题：{note.title}\n正文：{note.context}"},
+        ],
+        "max_tokens": 20,
+    }
+    try:
+        response = client.post(
+            settings.llm_endpoint.rstrip("/") + "/chat/completions",
+            headers=headers,
+            json=body,
+            timeout=5.0,
+        )
+        content = response.json()["choices"][0]["message"]["content"]
+        return content.strip().upper() == "YES"
+    except Exception as exc:
+        log.warning("ad check failed for %s: %s", note.note_id, exc)
+        return False
