@@ -8,6 +8,8 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Callable
 
+import httpx
+
 from .ad_filter import is_ad
 from .config import Blogger, Settings
 from .filter import HOLIDAY_KEYWORDS, has_region, match_scope
@@ -112,7 +114,7 @@ def _enrich_missing_region(notes: list[Note], source: NoteSource) -> list[Note]:
             log.warning("detail failed for %s: %s", note.note_id, exc)
             enriched.append(note)
             continue
-        clean = re.sub(r"#[^#\n]+#", "", desc)
+        clean = re.sub(r"#[^\s#]+#?", "", desc)
         enriched.append(replace(note, context=clean))
     return enriched
 
@@ -131,15 +133,14 @@ def _filter_ads(
         if not current.context:
             try:
                 desc = source.get_note_detail(current)
-            except Exception as exc:
-                log.warning("ad detail failed for %s: %s", note.note_id, exc)
-            else:
-                clean = re.sub(r"#[^#\n]+#", "", desc)
+                clean = re.sub(r"#[^\s#]+#?", "", desc)
                 current = replace(current, context=clean)
                 enriched = [
                     current if item.note_id == current.note_id else item
                     for item in enriched
                 ]
+            except Exception as exc:
+                log.warning("ad detail failed for %s: %s", note.note_id, exc)
         if current.context and is_ad(current, settings, client):
             continue
         checked.append(current)
@@ -206,8 +207,16 @@ def run_once(
     ]
 
     if settings.llm_endpoint and flight_notes:
-        flight_notes, enriched = _filter_ads(
-            flight_notes, source, settings, enriched, llm_client)
+        owned_client = None
+        client = llm_client
+        if client is None:
+            client = owned_client = httpx.Client()
+        try:
+            flight_notes, enriched = _filter_ads(
+                flight_notes, source, settings, enriched, client)
+        finally:
+            if owned_client is not None:
+                owned_client.close()
 
     if flight_notes:
         title = f"机票助手 发现 {len(flight_notes)} 条机票信息"
