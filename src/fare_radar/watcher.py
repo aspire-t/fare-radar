@@ -15,6 +15,7 @@ from .config import Blogger, Settings
 from .filter import HOLIDAY_KEYWORDS, has_region, match_scope
 from .models import Note, published_at_from_note_id
 from .notifier import build_cards
+from .pacing import Pacing, assign_tiers, should_skip
 from .source import LoginExpiredError, NoteSource, TokenExpiredError
 from .store import Store
 
@@ -154,6 +155,7 @@ def run_once(
     notifier,
     sleep: Callable[[float], None] = time.sleep,
     llm_client=None,
+    pacing: Pacing | None = None,
 ) -> RunResult:
     try:
         if not source.check_login():
@@ -164,16 +166,41 @@ def run_once(
     new_notes: list[Note] = []
     pushable: list[Note] = []
     failed = 0
+    scanned = 0
+
+    if pacing is not None and not pacing.tiers:
+        pacing.tiers = assign_tiers(
+            store, [b.user_id for b in settings.bloggers], datetime.now()
+        )
+    if pacing is not None:
+        pacing.skipped.clear()
+
     for index, blogger in enumerate(settings.bloggers):
+        if pacing is not None and should_skip(
+            blogger.user_id,
+            pacing.tiers.get(blogger.user_id, "high"),
+            pacing.round_index,
+            settings.low_tier_every,
+        ):
+            pacing.skipped.add(blogger.user_id)
+            continue
         if index > 0:
             sleep(3 + random.random() * 3)
+        scanned += 1
         try:
-            notes = fetch_with_retry(source, blogger, sleep=sleep)
+            if pacing is not None:
+                # pacing 模式：单次拉取，不重试、不刷新 token
+                notes = source.list_notes(blogger)
+                pacing.backoff.record_success(blogger.user_id)
+            else:
+                notes = fetch_with_retry(source, blogger, sleep=sleep)
         except LoginExpiredError:
             return _login_alert(notifier)
         except Exception as exc:
-            log.warning("fetch failed for %s after retries: %s", blogger.handle, exc)
+            log.warning("fetch failed for %s: %s", blogger.handle, exc)
             failed += 1
+            if pacing is not None:
+                pacing.backoff.record_failure(blogger.user_id)
             continue
 
         if not store.is_known_blogger(blogger.user_id):
@@ -188,6 +215,12 @@ def run_once(
                 continue
             pushable.append(note)
         new_notes.extend(fresh)
+
+    if pacing is not None:
+        if scanned > 0 and failed == scanned:
+            pacing.backoff.record_global_failure()
+        else:
+            pacing.backoff.record_global_success()
 
     if failed == len(settings.bloggers) and settings.bloggers:
         notifier.send("机票助手 采集失败", [f"本轮 {failed} 个博主全部采集失败，请检查"])
