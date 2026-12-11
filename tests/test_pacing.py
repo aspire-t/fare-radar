@@ -62,3 +62,52 @@ def test_low_tier_spread_across_rounds():
 
 def test_high_tier_never_skipped():
     assert all(not should_skip("any", "high", r, 3) for r in range(10))
+
+
+def test_single_failure_does_not_skip():
+    from fare_radar.pacing import Backoff
+    b = Backoff()
+    now = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+    b.record_failure("u1")
+    assert b.skip_until("u1", now) is None
+
+
+def test_two_failures_skip_and_expire(monkeypatch):
+    import fare_radar.pacing as pacing
+    from fare_radar.pacing import Backoff
+    fixed = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(pacing, "_utcnow", lambda: fixed)
+    b = Backoff()
+    b.record_failure("u1")
+    b.record_failure("u1")
+    assert b.skip_until("u1", fixed) == fixed + timedelta(seconds=60)
+    assert b.skip_until("u1", fixed + timedelta(seconds=61)) is None
+
+
+def test_success_resets_failure_count():
+    from fare_radar.pacing import Backoff
+    b = Backoff()
+    now = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+    b.record_failure("u1")
+    b.record_failure("u1")
+    b.record_success("u1")
+    assert b.skip_until("u1", now) is None
+
+
+def test_global_pause_is_increment_not_total():
+    from fare_radar.pacing import Backoff
+    b = Backoff()
+    b.record_global_failure()
+    assert b.global_pause(3600) == 3600
+    b.record_global_failure()
+    assert b.global_pause(3600) == 10800
+    b.record_global_success()
+    assert b.global_pause(3600) == 0
+
+
+def test_global_pause_capped_at_4_hours():
+    from fare_radar.pacing import Backoff
+    b = Backoff()
+    for _ in range(10):
+        b.record_global_failure()
+    assert b.global_pause(3600) == 4 * 3600
