@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
@@ -113,4 +114,50 @@ def test_pacing_success_records_backoff_success(store):
     pacing.backoff.record_failure(UID)
     src = Source()
     run_once(settings(), src, store, notifier(), sleep=lambda _: None, pacing=pacing)
-    assert pacing.backoff.skip_until(UID, datetime(2026, 12, 11, tzinfo=timezone.utc)) is None
+    # 退避中 → 本轮跳过，不会调用 record_success；失败计数保持不变
+    assert pacing.backoff.failures[UID] == 2
+    assert src.list_calls == 0
+
+
+def test_pacing_empty_tiers_computes_with_timezone(store):
+    # 库里有有效 note_id 时，assign_tiers 用 naive datetime 会 TypeError
+    store.commit_notes([__import__("fare_radar").models.Note(
+        "6b1acc80" + "0" * 16, UID, "t", "tok")])
+    pacing = Pacing(tiers={})
+    src = Source()
+    run_once(settings(), src, store, notifier(), sleep=lambda _: None, pacing=pacing)
+    assert UID in pacing.tiers
+    assert src.list_calls == 1
+
+
+def test_pacing_uses_per_blogger_cooldown(store):
+    pacing = Pacing(tiers={UID: "high"}, round_index=0)
+    pacing.backoff.record_failure(UID)
+    pacing.backoff.record_failure(UID)
+    src = Source()
+    run_once(settings(), src, store, notifier(), sleep=lambda _: None, pacing=pacing)
+    assert src.list_calls == 0
+
+
+def test_pacing_alerts_when_all_scanned_fail(store):
+    # 两个博主：一个高频失败、一个低频被跳过 → failed=1 但 len(bloggers)=2
+    other_uid = "a" * 24
+    s = replace(settings(), bloggers=[
+        Blogger("h", UID, "A", "tok"),
+        Blogger("l", other_uid, "B", "tok"),
+    ])
+    store.mark_blogger_seen(other_uid, [])
+    skip_round = hash(other_uid) % 3
+    pacing = Pacing(tiers={UID: "high", other_uid: "low"}, round_index=skip_round)
+
+    class FailingSource(Source):
+        def list_notes(self, b):
+            self.list_calls += 1
+            if b.user_id == UID:
+                raise RuntimeError("boom")
+            return []
+
+    src = FailingSource()
+    n = notifier()
+    run_once(s, src, store, n, sleep=lambda _: None, pacing=pacing)
+    assert any("采集失败" in title for title, _ in n.messages)

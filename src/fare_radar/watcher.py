@@ -13,7 +13,7 @@ import httpx
 from .ad_filter import is_ad
 from .config import Blogger, Settings
 from .filter import HOLIDAY_KEYWORDS, has_region, match_scope
-from .models import Note, published_at_from_note_id
+from .models import TZ, Note, published_at_from_note_id
 from .notifier import build_cards
 from .pacing import Pacing, assign_tiers, should_skip
 from .source import LoginExpiredError, NoteSource, TokenExpiredError
@@ -170,19 +170,27 @@ def run_once(
 
     if pacing is not None and not pacing.tiers:
         pacing.tiers = assign_tiers(
-            store, [b.user_id for b in settings.bloggers], datetime.now()
+            store, [b.user_id for b in settings.bloggers], datetime.now(TZ)
         )
     if pacing is not None:
         pacing.skipped.clear()
 
     for index, blogger in enumerate(settings.bloggers):
-        if pacing is not None and should_skip(
-            blogger.user_id,
-            pacing.tiers.get(blogger.user_id, "high"),
-            pacing.round_index,
-            settings.low_tier_every,
+        cooling_until = None
+        if pacing is not None:
+            cooling_until = pacing.backoff.skip_until(blogger.user_id, datetime.now(TZ))
+        if pacing is not None and (
+            cooling_until is not None
+            or should_skip(
+                blogger.user_id,
+                pacing.tiers.get(blogger.user_id, "high"),
+                pacing.round_index,
+                settings.low_tier_every,
+            )
         ):
             pacing.skipped.add(blogger.user_id)
+            if cooling_until is not None:
+                log.info("博主 %s 失败退避中，跳过至 %s", blogger.handle, cooling_until)
             continue
         if index > 0:
             sleep(3 + random.random() * 3)
@@ -222,7 +230,12 @@ def run_once(
         else:
             pacing.backoff.record_global_success()
 
-    if failed == len(settings.bloggers) and settings.bloggers:
+    all_failed = (
+        (scanned > 0 and failed == scanned)
+        if pacing is not None
+        else (failed == len(settings.bloggers) and bool(settings.bloggers))
+    )
+    if all_failed:
         notifier.send("机票助手 采集失败", [f"本轮 {failed} 个博主全部采集失败，请检查"])
         return RunResult(0, True)
 
