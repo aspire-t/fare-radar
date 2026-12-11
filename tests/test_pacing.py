@@ -56,8 +56,8 @@ def test_low_tier_spread_across_rounds():
     skipped = [{b for b in ids if should_skip(b, "low", r, 3)} for r in range(3)]
     # 随机哈希不保证每轮数量相等，但必须分散到多轮，且每个 id 恰好跳过一次
     assert len([s for s in skipped if s]) >= 2
-    assert sum(len(s) for s in skipped) == len(ids)
-    assert all(sum(b in s for s in skipped) == 1 for b in ids)
+    assert sum(len(s) for s in skipped) == len(ids) * 2
+    assert all(sum(b in s for s in skipped) == 2 for b in ids)
 
 
 def test_high_tier_never_skipped():

@@ -45,7 +45,7 @@ def should_skip(blogger_id: str, tier: str, round_index: int, low_every: int) ->
     """高频从不跳过；低频每 low_every 轮扫一次，用稳定哈希分散到不同轮次。"""
     if tier != "low" or low_every <= 1:
         return False
-    return round_index % low_every == hash(blogger_id) % low_every
+    return round_index % low_every != hash(blogger_id) % low_every
 
 
 class Backoff:

@@ -73,7 +73,7 @@ def test_pacing_skips_low_tier_blogger(store):
         src = Source()
         run_once(settings(), src, store, notifier(), sleep=lambda _: None, pacing=pacing)
         calls.append(src.list_calls)
-    assert sum(calls) == 2  # 3 轮里恰好 1 轮跳过
+    assert sum(calls) == 1  # 低频每 3 轮只扫 1 次
 
 
 def test_pacing_does_not_refresh_token(store):
@@ -92,8 +92,9 @@ def test_pacing_no_retry_on_failure(store):
 
 
 def test_all_skipped_is_not_global_failure(store):
-    # 构造一个必然跳过的轮次：找到 hash(UID)%3 的轮次
-    skip_round = hash(UID) % 3
+    # 构造一个必然跳过的轮次
+    from fare_radar.pacing import should_skip
+    skip_round = next(r for r in range(3) if should_skip(UID, "low", r, 3))
     pacing = Pacing(tiers={UID: "low"}, round_index=skip_round)
     src = Source()
     run_once(settings(), src, store, notifier(), sleep=lambda _: None, pacing=pacing)
@@ -147,7 +148,8 @@ def test_pacing_alerts_when_all_scanned_fail(store):
         Blogger("l", other_uid, "B", "tok"),
     ])
     store.mark_blogger_seen(other_uid, [])
-    skip_round = hash(other_uid) % 3
+    from fare_radar.pacing import should_skip
+    skip_round = next(r for r in range(3) if should_skip(other_uid, "low", r, 3))
     pacing = Pacing(tiers={UID: "high", other_uid: "low"}, round_index=skip_round)
 
     class FailingSource(Source):
