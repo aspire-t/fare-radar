@@ -34,7 +34,7 @@ def test_loads_valid_settings(tmp_path):
     s = load_settings(tmp_path, env)
     assert s.bloggers[0].handle == "XIAOYANYA115"
     assert s.bloggers[0].user_id == "6123689e000000000100930d"
-    assert s.interval_seconds == 1800
+    assert s.interval_seconds == 3600
 
 
 def test_empty_webhook_url_allowed(tmp_path):
@@ -71,3 +71,27 @@ def test_llm_settings_defaults(tmp_path):
     assert s.llm_endpoint == ""
     assert s.llm_model == "cn:glm-5.3-flash"
     assert s.llm_api_key is None
+
+
+def test_pacing_settings_from_env(tmp_path):
+    (tmp_path / "bloggers.yaml").write_text(
+        "bloggers:\n  - handle: X\n    user_id: '430498871700000000000000'\n"
+        "    name: X\n    xsec_token: t\n", encoding="utf-8",
+    )
+    s = load_settings(tmp_path, {
+        "FR_LOW_TIER_EVERY": "4",
+        "FR_JITTER_RATIO": "0.3",
+    })
+    assert s.low_tier_every == 4
+    assert abs(s.jitter_ratio - 0.3) < 1e-9
+    assert s.interval_seconds == 3600
+
+
+def test_pacing_settings_defaults(tmp_path):
+    (tmp_path / "bloggers.yaml").write_text(
+        "bloggers:\n  - handle: X\n    user_id: '430498871700000000000000'\n"
+        "    name: X\n    xsec_token: t\n", encoding="utf-8",
+    )
+    s = load_settings(tmp_path, {})
+    assert s.low_tier_every == 3
+    assert abs(s.jitter_ratio - 0.2) < 1e-9

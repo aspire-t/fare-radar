@@ -30,7 +30,9 @@ python -m venv .venv
 export FR_WEBHOOK_PLATFORM=wecom       # wecom | dingtalk | feishu
 export FR_WEBHOOK_URL=https://...       # 机器人 webhook 地址
 export FR_WEBHOOK_SECRET=SECxxx         # 仅钉钉加签需要
-export FR_INTERVAL_SECONDS=1800         # 轮询间隔，默认 1800
+export FR_INTERVAL_SECONDS=3600         # 轮询间隔，默认 3600（60 分钟）
+export FR_LOW_TIER_EVERY=3              # 低频博主每 3 轮扫一次（默认 3）
+export FR_JITTER_RATIO=0.2              # 轮间隔随机抖动 ±20%（默认 0.2）
 export FR_DB_PATH=data/state.sqlite3    # 状态库路径
 export FR_MCP_ENDPOINT=http://localhost:18060/mcp
 ```

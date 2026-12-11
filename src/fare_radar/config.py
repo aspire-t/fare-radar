@@ -36,6 +36,8 @@ class Settings:
     llm_endpoint: str = ""
     llm_model: str = "cn:glm-5.3-flash"
     llm_api_key: str | None = None
+    low_tier_every: int = 3
+    jitter_ratio: float = 0.2
 
 
 def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
@@ -68,7 +70,7 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
 
     url = env.get("FR_WEBHOOK_URL", "").strip()
 
-    interval_raw = env.get("FR_INTERVAL_SECONDS", "1800")
+    interval_raw = env.get("FR_INTERVAL_SECONDS", "3600")
     try:
         interval = int(interval_raw)
     except ValueError:
@@ -86,6 +88,26 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
             raise ConfigError(f"{name} must be 0-23 (got {value})")
         return value
 
+    def _positive_int(name: str, default: int) -> int:
+        raw = env.get(name, str(default)).strip()
+        try:
+            value = int(raw)
+        except ValueError:
+            raise ConfigError(f"{name} must be an integer (got {raw!r})") from None
+        if value < 1:
+            raise ConfigError(f"{name} must be >= 1 (got {value})")
+        return value
+
+    def _ratio(name: str, default: float) -> float:
+        raw = env.get(name, str(default)).strip()
+        try:
+            value = float(raw)
+        except ValueError:
+            raise ConfigError(f"{name} must be a number (got {raw!r})") from None
+        if not 0 <= value < 1:
+            raise ConfigError(f"{name} must be 0-1 (got {value})")
+        return value
+
     return Settings(
         bloggers=bloggers,
         interval_seconds=interval,
@@ -99,4 +121,6 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
         llm_endpoint=env.get("FR_LLM_ENDPOINT", "").strip(),
         llm_model=env.get("FR_LLM_MODEL", "cn:glm-5.3-flash").strip(),
         llm_api_key=env.get("FR_LLM_API_KEY") or None,
+        low_tier_every=_positive_int("FR_LOW_TIER_EVERY", 3),
+        jitter_ratio=_ratio("FR_JITTER_RATIO", 0.2),
     )
