@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import random
 import sys
 import time
 from datetime import datetime
@@ -11,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from .config import ConfigError, load_settings
 from .notifier import WebhookNotifier
+from .pacing import Pacing
 from .source import McpNoteSource, make_mcp_caller
 from .store import Store
 from .watcher import in_quiet_window, run_once, seconds_until_active
@@ -31,6 +33,16 @@ def make_post(url: str):
         response.raise_for_status()
 
     return post
+
+
+def compute_sleep(base: float, jitter_ratio: float, pause: float, rng=None) -> float:
+    """基础间隔 + 随机抖动 + 退避增量，下限 60 秒。"""
+    if rng is None:
+        rng = random
+    return max(
+        60.0,
+        base * (1 + rng.uniform(-jitter_ratio, jitter_ratio)) + pause,
+    )
 
 
 def quiet_wait(settings, sleep=time.sleep, now_fn=None) -> bool:
@@ -86,16 +98,22 @@ def main(argv: list[str] | None = None) -> int:
         log.info("round done: %d new notes, alerted=%s", result.new_count, result.alerted)
         return 0
 
+    pacing = Pacing(tiers={})
     while True:
         if quiet_wait(settings):
             # 静默结束后立刻跑一轮，把夜间积累的新帖一次性推出去
             pass
         try:
-            result = run_once(settings, source, store, notifier)
+            result = run_once(settings, source, store, notifier, pacing=pacing)
             log.info("round done: %d new notes, alerted=%s", result.new_count, result.alerted)
         except Exception as exc:
             log.exception("round failed: %s", exc)
-        time.sleep(settings.interval_seconds)
+        pacing.round_index += 1
+        pause = pacing.backoff.global_pause(settings.interval_seconds)
+        wait = compute_sleep(settings.interval_seconds, settings.jitter_ratio, pause)
+        log.info("next round in %.0f seconds (base=%.0f, backoff=%.0f)",
+                 wait, settings.interval_seconds, pause)
+        time.sleep(wait)
 
 
 if __name__ == "__main__":
