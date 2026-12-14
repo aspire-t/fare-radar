@@ -147,6 +147,8 @@ const state = { blogger: '', start: '', end: '', origin: '', dest: '', q: '', tr
 let offset = 0;
 let total = 0;
 let llmOffset = 0;
+let llmPages = 1;
+let llmLoading = false;
 const llmSize = 20;
 
 const $ = (id) => document.getElementById(id);
@@ -239,30 +241,41 @@ async function loadMore() {
 }
 
 async function loadLlmCalls() {
-  const r = await fetch(`/api/llm-calls?limit=${llmSize}&offset=${llmOffset}`);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  const data = await r.json();
-  $('llm-total').textContent = `（共 ${data.total} 次）`;
-  $('llm-rows').innerHTML = '';
-  if (!data.calls.length) {
-    $('llm-rows').innerHTML = '<div class="empty" style="padding:20px 0">暂无记录</div>';
+  if (llmLoading) return;
+  llmLoading = true;
+  try {
+    const r = await fetch(`/api/llm-calls?limit=${llmSize}&offset=${llmOffset}`);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    llmPages = Math.max(1, Math.ceil(data.total / llmSize));
+    // 越界保护：数据变少时把 offset 收回最后一页
+    if (llmOffset >= data.total && llmOffset > 0) {
+      llmOffset = (llmPages - 1) * llmSize;
+      return loadLlmCalls();
+    }
+    $('llm-total').textContent = `（共 ${data.total} 次）`;
+    $('llm-rows').innerHTML = '';
+    if (!data.calls.length) {
+      $('llm-rows').innerHTML = '<div class="empty" style="padding:20px 0">暂无记录</div>';
+    }
+    data.calls.forEach((c) => {
+      const el = document.createElement('div');
+      el.className = 'llm-row';
+      const label = c.verdict === 'YES' ? '广告' : c.verdict === 'NO' ? '普通' : '失败';
+      const cls = c.verdict === 'YES' ? 'yes' : c.verdict === 'NO' ? 'no' : 'error';
+      el.innerHTML =
+        `<span class="llm-time">${esc(fmtDate(c.created_at))}</span>` +
+        `<span class="llm-title">${esc(c.title)}</span>` +
+        `<span class="llm-verdict ${cls}">${label}</span>`;
+      $('llm-rows').appendChild(el);
+    });
+    const cur = Math.floor(llmOffset / llmSize) + 1;
+    $('llm-page').textContent = `${cur} / ${llmPages}`;
+    $('llm-prev').disabled = cur <= 1;
+    $('llm-next').disabled = cur >= llmPages;
+  } finally {
+    llmLoading = false;
   }
-  data.calls.forEach((c) => {
-    const el = document.createElement('div');
-    el.className = 'llm-row';
-    const label = c.verdict === 'YES' ? '广告' : c.verdict === 'NO' ? '普通' : '失败';
-    const cls = c.verdict === 'YES' ? 'yes' : c.verdict === 'NO' ? 'no' : 'error';
-    el.innerHTML =
-      `<span class="llm-time">${esc(fmtDate(c.created_at))}</span>` +
-      `<span class="llm-title">${esc(c.title)}</span>` +
-      `<span class="llm-verdict ${cls}">${label}</span>`;
-    $('llm-rows').appendChild(el);
-  });
-  const pages = Math.max(1, Math.ceil(data.total / llmSize));
-  const cur = Math.floor(llmOffset / llmSize) + 1;
-  $('llm-page').textContent = `${cur} / ${pages}`;
-  $('llm-prev').disabled = cur <= 1;
-  $('llm-next').disabled = cur >= pages;
 }
 
 async function loadBloggers() {
@@ -317,7 +330,11 @@ function markQuick(key) {
 async function load() {
   if (document.visibilityState === 'hidden') return;
   await refresh(true);
-  if (!$('llm-body').hidden) await loadLlmCalls();
+  if (!$('llm-body').hidden) {
+    await loadLlmCalls().catch((e) => {
+      $('llm-rows').textContent = '加载失败：' + e.message;
+    });
+  }
 }
 
 $('llm-head').addEventListener('click', () => {
@@ -329,10 +346,12 @@ $('llm-head').addEventListener('click', () => {
   });
 });
 $('llm-prev').addEventListener('click', () => {
+  if (llmLoading || llmOffset <= 0) return;
   llmOffset = Math.max(0, llmOffset - llmSize);
   loadLlmCalls();
 });
 $('llm-next').addEventListener('click', () => {
+  if (llmLoading || llmOffset >= (llmPages - 1) * llmSize) return;
   llmOffset += llmSize;
   loadLlmCalls();
 });
