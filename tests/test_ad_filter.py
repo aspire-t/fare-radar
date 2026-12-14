@@ -91,3 +91,24 @@ def test_no_api_key_sends_no_auth_header(note, settings):
     client = FakeClient(response_with("NO"))
     is_ad(note, no_key, client)
     assert "Authorization" not in client.calls[0][1]["headers"]
+
+
+def test_yes_logs_ad_verdict(note, settings, caplog):
+    import logging
+    with caplog.at_level(logging.INFO, logger="fare_radar.ad_filter"):
+        is_ad(note, settings, FakeClient(response_with("YES")))
+    assert any("ad check" in r.message and "YES" in r.message for r in caplog.records)
+
+
+def test_no_logs_normal_verdict(note, settings, caplog):
+    import logging
+    with caplog.at_level(logging.INFO, logger="fare_radar.ad_filter"):
+        is_ad(note, settings, FakeClient(response_with("NO")))
+    assert any("ad check" in r.message and "NO" in r.message for r in caplog.records)
+
+
+def test_failure_logs_error(note, settings, caplog):
+    import logging
+    with caplog.at_level(logging.WARNING, logger="fare_radar.ad_filter"):
+        is_ad(note, settings, FakeClient(exc=httpx.TimeoutException("timeout")))
+    assert any("ad check" in r.message and "failed" in r.message for r in caplog.records)

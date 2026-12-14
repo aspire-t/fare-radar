@@ -40,7 +40,9 @@ def is_ad(note: Note, settings: Settings, client=None) -> bool:
             timeout=5.0,
         )
         content = response.json()["choices"][0]["message"]["content"]
-        return content.strip().upper() == "YES"
+        verdict = content.strip().upper() == "YES"
+        log.info("ad check %s: %s", note.note_id, "YES" if verdict else "NO")
+        return verdict
     except Exception as exc:
         log.warning("ad check failed for %s: %s", note.note_id, exc)
         return False
