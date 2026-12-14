@@ -126,6 +126,7 @@ def _filter_ads(
     settings: Settings,
     enriched: list[Note],
     client,
+    store=None,
 ) -> tuple[list[Note], list[Note]]:
     """补抓缺失正文并过滤广告；任何失败都保留原笔记（不误杀）。"""
     checked: list[Note] = []
@@ -142,7 +143,7 @@ def _filter_ads(
                 ]
             except Exception as exc:
                 log.warning("ad detail failed for %s: %s", note.note_id, exc)
-        if current.context and is_ad(current, settings, client):
+        if current.context and is_ad(current, settings, client, store):
             continue
         checked.append(current)
     return checked, enriched
@@ -259,7 +260,7 @@ def run_once(
             client = owned_client = httpx.Client()
         try:
             flight_notes, enriched = _filter_ads(
-                flight_notes, source, settings, enriched, client)
+                flight_notes, source, settings, enriched, client, store)
         finally:
             if owned_client is not None:
                 owned_client.close()

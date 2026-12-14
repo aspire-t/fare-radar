@@ -112,3 +112,41 @@ def test_failure_logs_error(note, settings, caplog):
     with caplog.at_level(logging.WARNING, logger="fare_radar.ad_filter"):
         is_ad(note, settings, FakeClient(exc=httpx.TimeoutException("timeout")))
     assert any("ad check" in r.message and "failed" in r.message for r in caplog.records)
+
+
+class RecordingStore:
+    def __init__(self):
+        self.calls = []
+
+    def record_llm_call(self, note, verdict):
+        self.calls.append((note.note_id, verdict))
+
+
+def test_is_ad_records_yes(note, settings):
+    store = RecordingStore()
+    assert is_ad(note, settings, FakeClient(response_with("YES")), store) is True
+    assert store.calls == [(note.note_id, "YES")]
+
+
+def test_is_ad_records_no(note, settings):
+    store = RecordingStore()
+    assert is_ad(note, settings, FakeClient(response_with("NO")), store) is False
+    assert store.calls == [(note.note_id, "NO")]
+
+
+def test_is_ad_records_error(note, settings):
+    store = RecordingStore()
+    assert is_ad(note, settings, FakeClient(exc=httpx.TimeoutException("t")), store) is False
+    assert store.calls == [(note.note_id, "ERROR")]
+
+
+def test_store_failure_does_not_affect_verdict(note, settings):
+    class Broken:
+        def record_llm_call(self, note, verdict):
+            raise RuntimeError("db down")
+
+    assert is_ad(note, settings, FakeClient(response_with("YES")), Broken()) is True
+
+
+def test_no_store_skips_recording(note, settings):
+    assert is_ad(note, settings, FakeClient(response_with("YES"))) is True

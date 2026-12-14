@@ -18,7 +18,16 @@ SYSTEM_PROMPT = """你是小红书机票笔记审核员。判断笔记是否在�
 只回答 YES 或 NO。拿不准时回答 NO。"""
 
 
-def is_ad(note: Note, settings: Settings, client=None) -> bool:
+def _record(store, note: Note, verdict: str) -> None:
+    if store is None:
+        return
+    try:
+        store.record_llm_call(note, verdict)
+    except Exception as exc:
+        log.warning("record llm call failed for %s: %s", note.note_id, exc)
+
+
+def is_ad(note: Note, settings: Settings, client=None, store=None) -> bool:
     if client is None:
         client = httpx.Client()
     headers = {"Content-Type": "application/json"}
@@ -40,9 +49,12 @@ def is_ad(note: Note, settings: Settings, client=None) -> bool:
             timeout=5.0,
         )
         content = response.json()["choices"][0]["message"]["content"]
-        verdict = content.strip().upper() == "YES"
-        log.info("ad check %s: %s", note.note_id, "YES" if verdict else "NO")
-        return verdict
+        is_ad_result = content.strip().upper() == "YES"
+        label = "YES" if is_ad_result else "NO"
+        log.info("ad check %s: %s", note.note_id, label)
+        _record(store, note, label)
+        return is_ad_result
     except Exception as exc:
         log.warning("ad check failed for %s: %s", note.note_id, exc)
+        _record(store, note, "ERROR")
         return False
