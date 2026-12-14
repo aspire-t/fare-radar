@@ -347,3 +347,32 @@ def test_routes_only_existing_words(populated_db):
     assert all(set(item) == {"word", "count"} for item in body["origins"] + body["dests"])
     assert "上海" not in [item["word"] for item in body["origins"]]
     assert body["dests"] == []
+
+
+def test_llm_calls_empty_on_old_db(populated_db):
+    import sqlite3
+    with sqlite3.connect(str(app.state.db_path)) as c:
+        c.execute("DROP TABLE IF EXISTS llm_calls")
+    r = populated_db.get("/api/llm-calls")
+    assert r.status_code == 200
+    assert r.json() == {"total": 0, "calls": []}
+
+
+def test_llm_calls_pagination(populated_db):
+    import sqlite3
+    with sqlite3.connect(str(app.state.db_path)) as c:
+        c.execute(
+            "CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "note_id TEXT, title TEXT, verdict TEXT, created_at TEXT)"
+        )
+        for i in range(5):
+            c.execute(
+                "INSERT INTO llm_calls (note_id,title,verdict,created_at) VALUES (?,?,?,?)",
+                (f"n{i}", f"标题{i}", "YES", f"2026-12-14T0{i}:00:00+00:00"),
+            )
+    r = populated_db.get("/api/llm-calls", params={"limit": 2, "offset": 0})
+    body = r.json()
+    assert body["total"] == 5
+    assert len(body["calls"]) == 2
+    assert body["calls"][0]["title"] == "标题4"
+    assert populated_db.get("/api/llm-calls", params={"limit": 2, "offset": 2}).json()["calls"][0]["title"] == "标题2"

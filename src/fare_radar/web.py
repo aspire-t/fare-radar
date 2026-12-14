@@ -83,6 +83,34 @@ def api_travel_dates():
     ]
 
 
+@app.get("/api/llm-calls")
+def api_llm_calls(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+):
+    if not _ready():
+        raise HTTPException(status_code=503, detail="not configured")
+    with sqlite3.connect(app.state.db_path) as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='llm_calls'"
+        ).fetchone()
+        if not exists:
+            return {"total": 0, "calls": []}
+        total = conn.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0]
+        rows = conn.execute(
+            "SELECT note_id, title, verdict, created_at FROM llm_calls "
+            "ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            (limit, offset),
+        ).fetchall()
+    return {
+        "total": total,
+        "calls": [
+            {"note_id": nid, "title": title, "verdict": verdict, "created_at": created}
+            for nid, title, verdict, created in rows
+        ],
+    }
+
+
 @app.get("/api/routes")
 def api_routes():
     if not _ready():
