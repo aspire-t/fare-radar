@@ -1,3 +1,5 @@
+import sqlite3
+
 from fare_radar.models import Note
 from fare_radar.store import Store
 
@@ -79,3 +81,24 @@ def test_commit_notes_writes_context(tmp_path):
     c = sqlite3.connect(store.db_path)
     assert c.execute("SELECT context FROM notes WHERE note_id='n1'").fetchone()[0] == "正文内容"
     c.close()
+
+
+def test_initialize_creates_llm_calls_table(tmp_path):
+    s = Store(tmp_path / "s.db")
+    s.initialize()
+    with sqlite3.connect(s.db_path) as c:
+        cols = {r[1] for r in c.execute("PRAGMA table_info(llm_calls)").fetchall()}
+    assert cols >= {"id", "note_id", "title", "verdict", "created_at"}
+
+
+def test_record_llm_call(tmp_path):
+    from fare_radar.models import Note
+    s = Store(tmp_path / "s.db")
+    s.initialize()
+    s.record_llm_call(Note("n1", "u1", "五一机票", "tok"), "YES")
+    s.record_llm_call(Note("n2", "u1", "上海往返日本", "tok"), "NO")
+    with sqlite3.connect(s.db_path) as c:
+        rows = c.execute(
+            "SELECT note_id, title, verdict FROM llm_calls ORDER BY id"
+        ).fetchall()
+    assert rows == [("n1", "五一机票", "YES"), ("n2", "上海往返日本", "NO")]

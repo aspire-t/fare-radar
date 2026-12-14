@@ -30,6 +30,18 @@ class Store:
             cols = {row[1] for row in conn.execute("PRAGMA table_info(notes)").fetchall()}
             if "context" not in cols:
                 conn.execute("ALTER TABLE notes ADD COLUMN context TEXT NOT NULL DEFAULT ''")
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS llm_calls ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "note_id TEXT NOT NULL, "
+                "title TEXT NOT NULL, "
+                "verdict TEXT NOT NULL, "
+                "created_at TEXT NOT NULL)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_llm_calls_created "
+                "ON llm_calls(created_at DESC)"
+            )
 
     def is_known_blogger(self, user_id: str) -> bool:
         with self._connect() as conn:
@@ -86,3 +98,11 @@ class Store:
                     "VALUES (?, ?, ?, ?, ?, ?)",
                     (note.note_id, note.blogger_user_id, note.title, note.xsec_token, now, note.context),
                 )
+
+    def record_llm_call(self, note: Note, verdict: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO llm_calls (note_id, title, verdict, created_at) "
+                "VALUES (?, ?, ?, ?)",
+                (note.note_id, note.title, verdict, datetime.now(timezone.utc).isoformat()),
+            )
