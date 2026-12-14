@@ -70,15 +70,23 @@ nohup .venv/bin/python -m fare_radar >> fare-radar.log 2>&1 &
 
 推送前用 LLM 判断笔记是否在推广某个 App，是广告则跳过推送，但仍照常入库、照常在看板显示。**默认关闭**，行为与以前完全一致。
 
-启用需要在容器环境里配置三个变量：
+启用需要在 `.env`（已被 gitignore）里配置三个变量：
 
 ```bash
-export FR_LLM_ENDPOINT=http://host.docker.internal:7863/v1   # WorkBuddy2API（OpenAI 兼容）
-export FR_LLM_API_KEY=<你的 API key>                          # 不写进仓库文件
-export FR_LLM_MODEL=cn:glm-5.3-flash                          # 可省略，这是默认值
+FR_LLM_ENDPOINT=http://workbuddy2api:7863/v1   # WorkBuddy2API（OpenAI 兼容）
+FR_LLM_API_KEY=<你的 API key>                   # 只写本地 .env，不进仓库
+FR_LLM_MODEL=cn:glm-5.3-flash                   # 可省略，这是默认值
 ```
 
-`FR_LLM_ENDPOINT` 为空即关闭。`docker-compose.yml` 已通过 `extra_hosts` 让容器能访问宿主机的 7863 端口。
+`FR_LLM_ENDPOINT` 为空即关闭。改完需重建容器：`docker compose up -d --force-recreate fare-radar`。
+
+**网络前提**：WorkBuddy2API 容器只把端口映射到宿主机的 `127.0.0.1`，从 fare-radar 容器用 `host.docker.internal` 访问会被重置。必须先把它接入 compose 网络，才能用容器名访问：
+
+```bash
+docker network connect fare-radar_default workbuddy2api
+```
+
+该连接对运行中的容器持久有效；如果 workbuddy2api 被重建，需重新执行。
 
 只对即将推送的笔记判断；正文缺失时会补抓一次。API 失败、超时或拿不准时一律推送（不误杀）。判断逻辑只有一次轻量请求，超时 5 秒。
 
