@@ -87,3 +87,15 @@ def parse_travel_date(title: str, published_at: datetime | None) -> TravelDate |
     if candidate > holiday_day + timedelta(days=30):
         return TravelDate(published_at.year + 1, holiday)
     return TravelDate(published_at.year, holiday)
+
+
+def highlighted_label(
+    title: str, published_at: datetime | None, targets: tuple[str, ...]
+) -> str | None:
+    """命中 targets 中任一出行时间则返回节日名，否则 None。"""
+    if not targets:
+        return None
+    td = parse_travel_date(title, published_at)
+    if td is None:
+        return None
+    return td.holiday if td.value in targets else None

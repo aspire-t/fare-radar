@@ -1,7 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from fare_radar.travel_date import parse_travel_date
+from fare_radar.travel_date import highlighted_label, parse_travel_date
 
 TZ = ZoneInfo("Asia/Shanghai")
 
@@ -49,3 +49,30 @@ def test_no_published_at_no_explicit_year():
 def test_price_not_treated_as_year():
     d = parse_travel_date("正国庆 北京中亚直飞2600", datetime(2026, 11, 1, tzinfo=TZ))
     assert d.year == 2027
+
+
+NOW = datetime(2026, 12, 15, tzinfo=TZ)
+
+
+def test_highlighted_label_matches():
+    assert highlighted_label("27年正五一上海往返美国4299", NOW, ("2027-五一",)) == "五一"
+    assert highlighted_label("27年国庆意大利", NOW, ("2027-五一", "2027-国庆")) == "国庆"
+
+
+def test_highlighted_label_no_match():
+    assert highlighted_label("上海往返日本2600", NOW, ("2027-五一",)) is None
+    assert highlighted_label("27年正五一上海往返美国", NOW, ("2027-国庆",)) is None
+
+
+def test_highlighted_label_empty_targets():
+    assert highlighted_label("27年正五一上海往返美国", NOW, ()) is None
+    assert highlighted_label("27年正五一上海往返美国", NOW, ("  ",)) is None
+
+
+def test_highlighted_label_unknown_time():
+    # 标题无年份、发布时间未知 → 无法推断年份，不命中
+    assert highlighted_label("正五一上海往返美国", None, ("2027-五一",)) is None
+
+
+def test_highlighted_label_typo_config():
+    assert highlighted_label("27年正五一上海往返美国", NOW, ("2027-不存在的节日",)) is None
