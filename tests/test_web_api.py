@@ -179,16 +179,17 @@ def test_api_notes_works_without_context_column(tmp_path, monkeypatch):
 
 
 def test_star_level_uses_context_in_api(populated_db):
-    from fare_radar.filter import star_level
-
+    """正文的请假信号参与星级计算：正五一+上海本应 5 星，正文请假降到 3 星。"""
     c = sqlite3.connect(str(app.state.db_path))
-    c.execute("UPDATE notes SET context=? WHERE note_id=?", ("正国庆 上海出发", "609a42f4000000000100956b"))
+    c.execute(
+        "UPDATE notes SET title=?, context=? WHERE note_id=?",
+        ("正五一上海往返美国4299", "请3玩7天", "609a42f4000000000100956b"),
+    )
     c.commit()
     c.close()
     r = populated_db.get("/api/notes")
     note = r.json()["notes"][0]
-    assert star_level("测试笔记") == 1
-    assert note["star_level"] == 5
+    assert note["star_level"] == 3
 
 
 def test_context_not_in_response(populated_db):
