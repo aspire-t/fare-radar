@@ -155,7 +155,7 @@ _JZH_OTHER = (
 
 _LEAVE_PATTERNS = (
     re.compile(r"请\s*\d+(?:\.\d+)?\s*天?\s*(?:假|玩|休)"),
-    re.compile(r"请假\s*(?:时间|天|话)"),
+    re.compile(r"请假\s*(?:时间|天|的?话)"),
     re.compile(r"需要请假"),
     re.compile(r"请\s*\d+\s*玩\s*\d+"),
 )
@@ -172,11 +172,12 @@ def star_level(title: str, context: str = "") -> int:
     """
     if not title:
         return 1
-    has_zheng = any(k in title for k in PRIORITY_KEYWORDS)
-    has_shanghai = "上海" in title
-    has_no_leave = "不请假" in title
-    has_jzh = any(k in title for k in _JZH_CORE + _JZH_OTHER)
-    has_holiday = any(k in title for k in HOLIDAY_KEYWORDS)
+    text = f"{title} {context}"
+    has_zheng = any(k in title for k in PRIORITY_KEYWORDS)  # 正节日只认标题
+    has_shanghai = "上海" in text
+    has_no_leave = "不请假" in title  # 卖点只认标题，避免正文签名误判
+    has_jzh = any(k in text for k in _JZH_CORE + _JZH_OTHER)
+    has_holiday = any(k in text for k in HOLIDAY_KEYWORDS)
     needs_leave = _needs_leave(context)
 
     if has_zheng and has_shanghai and not needs_leave:

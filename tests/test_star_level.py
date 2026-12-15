@@ -99,3 +99,14 @@ def test_card_uses_context_as_context_not_title():
     n.send_notes("t", [note], {"uid": "A"})
     text = posted[0]["card"]["elements"][0]["text"]["content"]
     assert text.startswith("**⭐⭐ ")
+
+
+def test_region_in_context_still_counts():
+    # 标题有节假日无地区词，正文补出上海 → 仍应 2 星（正文补地区功能不能失效）
+    title = "✈️快！元旦、春节含税800+起往返俄罗斯！"
+    ctx = "多城市出发！上海=海参崴，元旦，1k！"
+    assert star_level(title, ctx) == 2
+
+
+def test_leave_hua_matches():
+    assert star_level("正五一上海往返美国4299", "请假的话就选这个") == 3
