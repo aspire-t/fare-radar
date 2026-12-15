@@ -43,7 +43,7 @@ class WebhookNotifier:
         self.highlight_travel = highlight_travel
 
     def _display_title(self, note: Note) -> str:
-        level = star_level(f"{note.title} {note.context}")
+        level = star_level(note.title, note.context)
         prefix = f"{'⭐' * level} " if level > 1 else ""
         holiday = highlighted_label(
             note.title, published_at_from_note_id(note.note_id), self.highlight_travel

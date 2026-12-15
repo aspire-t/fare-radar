@@ -189,7 +189,7 @@ def api_notes(
         rows = [row for row in rows if needle in row["title"].lower()]
     for row in rows:
         row["_travel"] = parse_travel_date(row["title"], row["published_at"])
-        row["_star"] = star_level(f"{row['title']} {row['context']}")
+        row["_star"] = star_level(row["title"], row["context"])
     if travel:
         rows = [row for row in rows if row["_travel"] and row["_travel"].value == travel]
     if sort in ("smart", "star"):

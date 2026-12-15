@@ -89,3 +89,13 @@ def test_screenshot_case():
     title = "27年五一，上海3.1k巴厘岛直飞！ 2.6k中转"
     ctx = "1️⃣上海巴厘岛，5.3去5.10回，请3玩7天，3.1k"
     assert star_level(title, ctx) == 2
+
+
+def test_card_uses_context_as_context_not_title():
+    posted = []
+    n = WebhookNotifier("feishu", "https://h", None, lambda u, p: posted.append(p))
+    note = Note("n1", "uid", "27年五一 上海往返巴厘岛", "t",
+                "专心于分享少请假、不请假的旅行思路！")
+    n.send_notes("t", [note], {"uid": "A"})
+    text = posted[0]["card"]["elements"][0]["text"]["content"]
+    assert text.startswith("**⭐⭐ ")
