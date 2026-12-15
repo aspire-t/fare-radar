@@ -38,6 +38,7 @@ class Settings:
     llm_api_key: str | None = None
     low_tier_every: int = 3
     jitter_ratio: float = 0.2
+    highlight_travel: tuple[str, ...] = ()
 
 
 def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
@@ -123,4 +124,9 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
         llm_api_key=env.get("FR_LLM_API_KEY") or None,
         low_tier_every=_positive_int("FR_LOW_TIER_EVERY", 3),
         jitter_ratio=_ratio("FR_JITTER_RATIO", 0.2),
+        highlight_travel=tuple(
+            item.strip()
+            for item in env.get("FR_HIGHLIGHT_TRAVEL", "").split(",")
+            if item.strip()
+        ),
     )

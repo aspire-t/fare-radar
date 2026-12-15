@@ -95,3 +95,22 @@ def test_pacing_settings_defaults(tmp_path):
     s = load_settings(tmp_path, {})
     assert s.low_tier_every == 3
     assert abs(s.jitter_ratio - 0.2) < 1e-9
+
+
+def _bloggers_yaml(tmp_path):
+    (tmp_path / "bloggers.yaml").write_text(
+        "bloggers:\n  - handle: X\n    user_id: '430498871700000000000000'\n"
+        "    name: X\n    xsec_token: t\n", encoding="utf-8",
+    )
+
+
+def test_highlight_travel_from_env(tmp_path):
+    _bloggers_yaml(tmp_path)
+    s = load_settings(tmp_path, {"FR_HIGHLIGHT_TRAVEL": " 2027-五一, 2027-国庆 ,"})
+    assert s.highlight_travel == ("2027-五一", "2027-国庆")
+
+
+def test_highlight_travel_empty_by_default(tmp_path):
+    _bloggers_yaml(tmp_path)
+    assert load_settings(tmp_path, {}).highlight_travel == ()
+    assert load_settings(tmp_path, {"FR_HIGHLIGHT_TRAVEL": "  ,  "}).highlight_travel == ()
