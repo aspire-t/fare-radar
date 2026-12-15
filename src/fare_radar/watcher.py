@@ -18,6 +18,7 @@ from .notifier import build_cards
 from .pacing import Pacing, assign_tiers, should_skip
 from .source import LoginExpiredError, NoteSource, TokenExpiredError
 from .store import Store
+from .travel_date import highlighted_label
 
 log = logging.getLogger(__name__)
 
@@ -252,6 +253,14 @@ def run_once(
         note for note in enriched
         if note.note_id in pushable_ids and match_scope(note.title)
     ]
+
+    if settings.highlight_travel:
+        flight_notes.sort(
+            key=lambda n: highlighted_label(
+                n.title, published_at_from_note_id(n.note_id),
+                settings.highlight_travel,
+            ) is None
+        )
 
     if settings.llm_endpoint and flight_notes:
         owned_client = None
