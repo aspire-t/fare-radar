@@ -9,7 +9,8 @@ from itertools import islice
 from typing import Callable, Iterable, Iterator
 
 from .filter import star_level
-from .models import Note
+from .models import Note, published_at_from_note_id
+from .travel_date import highlighted_label
 
 PostFn = Callable[[str, dict], None]
 
@@ -30,19 +31,25 @@ def _display_name(note: Note, names: dict[str, str]) -> str:
     return names.get(note.blogger_user_id) or note.blogger_user_id
 
 
-def _display_title(note: Note) -> str:
-    level = star_level(f"{note.title} {note.context}")
-    if level <= 1:
-        return note.title
-    return f"{'⭐' * level} {note.title}"
-
-
 class WebhookNotifier:
-    def __init__(self, platform: str, url: str, secret: str | None, post: PostFn):
+    def __init__(
+        self, platform: str, url: str, secret: str | None, post: PostFn,
+        highlight_travel: tuple[str, ...] = (),
+    ):
         self.platform = platform
         self.url = url
         self.secret = secret
         self.post = post
+        self.highlight_travel = highlight_travel
+
+    def _display_title(self, note: Note) -> str:
+        level = star_level(f"{note.title} {note.context}")
+        prefix = f"{'⭐' * level} " if level > 1 else ""
+        holiday = highlighted_label(
+            note.title, published_at_from_note_id(note.note_id), self.highlight_travel
+        )
+        mark = f"🔥{holiday} " if holiday else ""
+        return f"{mark}{prefix}{note.title}"
 
     def build_payload(self, title: str, lines: list[str]) -> dict:
         body = "\n".join([f"**{title}**", *lines])
@@ -59,7 +66,7 @@ class WebhookNotifier:
     ) -> dict:
         if self.platform in {"wecom", "dingtalk"}:
             lines = [
-                f"**{_display_name(n, names)}**\n[{_display_title(n)}]({n.url})" for n in notes
+                f"**{_display_name(n, names)}**\n[{self._display_title(n)}]({n.url})" for n in notes
             ]
             body = "\n\n".join(lines)
             if self.platform == "wecom":
@@ -80,7 +87,7 @@ class WebhookNotifier:
                         "text": {
                             "tag": "lark_md",
                             "content": (
-                                f"**{_display_title(n)}**\n"
+                                f"**{self._display_title(n)}**\n"
                                 f"<font color='grey'>{_display_name(n, names)} · "
                                 f"[查看笔记]({n.url})</font>"
                             ),

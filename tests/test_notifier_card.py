@@ -63,3 +63,50 @@ def test_log_notifier_noop(caplog):
     with caplog.at_level("INFO"):
         post("", {"msg_type": "text"})
     assert "notification(noop)" in caplog.text
+
+
+MAYDAY_NOTE = Note("609a42f4" + "0" * 16, "u1", "27年正五一上海往返美国4299", "t")
+NORMAL_NOTE = Note("60a00000" + "0" * 16, "u1", "上海往返日本2600", "t")
+
+
+def test_feishu_payload_has_mayday_mark():
+    posted = []
+    n = WebhookNotifier("feishu", "https://h", None, lambda u, p: posted.append(p),
+                        highlight_travel=("2027-五一",))
+    n.send_notes("t", [MAYDAY_NOTE, NORMAL_NOTE], {"u1": "博主"})
+    text = str(posted[0])
+    assert "🔥五一" in text
+    assert text.index("🔥五一") < text.index("上海往返日本2600")
+
+
+def test_wecom_payload_has_mayday_mark():
+    posted = []
+    n = WebhookNotifier("wecom", "https://h", None, lambda u, p: posted.append(p),
+                        highlight_travel=("2027-五一",))
+    n.send_notes("t", [MAYDAY_NOTE], {"u1": "博主"})
+    assert "🔥五一" in str(posted[0])
+
+
+def test_dingtalk_payload_has_mayday_mark():
+    posted = []
+    n = WebhookNotifier("dingtalk", "https://h", None, lambda u, p: posted.append(p),
+                        highlight_travel=("2027-五一",))
+    n.send_notes("t", [MAYDAY_NOTE], {"u1": "博主"})
+    assert "🔥五一" in str(posted[0])
+
+
+def test_no_config_no_mark():
+    posted = []
+    n = WebhookNotifier("feishu", "https://h", None, lambda u, p: posted.append(p))
+    n.send_notes("t", [MAYDAY_NOTE], {"u1": "博主"})
+    assert "🔥" not in str(posted[0])
+
+
+def test_multiple_holidays_each_marked():
+    oct_note = Note("60b00000" + "0" * 16, "u1", "27年国庆意大利4400", "t")
+    posted = []
+    n = WebhookNotifier("feishu", "https://h", None, lambda u, p: posted.append(p),
+                        highlight_travel=("2027-五一", "2027-国庆"))
+    n.send_notes("t", [MAYDAY_NOTE, oct_note], {"u1": "博主"})
+    text = str(posted[0])
+    assert "🔥五一" in text and "🔥国庆" in text

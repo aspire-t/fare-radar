@@ -85,7 +85,8 @@ def main(argv: list[str] | None = None) -> int:
     post = make_post(settings.webhook_url)
 
     notifier = WebhookNotifier(
-        settings.webhook_platform, settings.webhook_url, settings.webhook_secret, post
+        settings.webhook_platform, settings.webhook_url, settings.webhook_secret, post,
+        highlight_travel=settings.highlight_travel,
     )
 
     if args.check:
