@@ -54,3 +54,38 @@ def test_card_renders_two_stars():
 
 def test_card_renders_three_stars_for_zheng_outside():
     assert _card("正春节 北京俄罗斯2800").startswith("**⭐⭐⭐")
+
+
+def test_backward_compatible_single_arg():
+    assert star_level("正五一上海往返美国4299") == 5
+    assert star_level("27年五一 上海往返巴厘岛 2600") == 2
+
+
+def test_no_leave_only_in_title():
+    assert star_level("国庆不请假 上海往返巴黎") == 4
+    assert star_level("27年五一 上海往返巴厘岛", "专心于分享少请假、不请假的旅行思路！") == 2
+    assert star_level("27年五一 上海往返巴厘岛", "正春节不请假往返只要1k1") == 2
+
+
+def test_leave_patterns_detected():
+    ctx_variants = [
+        "请3玩7天，3.1k",
+        "请1.5玩6，广州-东京 2k3",
+        "请4休9方案",
+        "10.3-10.9 请2天假，含税往返2.5k",
+        "这个也需要请假，都是全日空直飞",
+        "请假时间也不算少，适合年假多的朋友",
+    ]
+    for ctx in ctx_variants:
+        assert star_level("正五一上海往返美国4299", ctx) == 3, ctx
+
+
+def test_negative_leave_phrases_not_matched():
+    for ctx in ("完全不请假", "不用请假", "无需请假", "少请假"):
+        assert star_level("正五一上海往返美国4299", ctx) == 5, ctx
+
+
+def test_screenshot_case():
+    title = "27年五一，上海3.1k巴厘岛直飞！ 2.6k中转"
+    ctx = "1️⃣上海巴厘岛，5.3去5.10回，请3玩7天，3.1k"
+    assert star_level(title, ctx) == 2
