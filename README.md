@@ -35,9 +35,12 @@ export FR_LOW_TIER_EVERY=3              # 低频博主每 3 轮扫一次（默�
 export FR_JITTER_RATIO=0.2              # 轮间隔随机抖动 ±20%（默认 0.2）
 export FR_DB_PATH=data/state.sqlite3    # 状态库路径
 export FR_MCP_ENDPOINT=http://localhost:18060/mcp
+export FR_HIGHLIGHT_TRAVEL=2027-五一,2027-国庆   # 推送中突出指定出行时间，留空关闭
 ```
 
 webhook 地址获取方式：在企业微信 / 钉钉 / 飞书的群设置里添加「自定义机器人」，复制它给的 webhook URL。钉钉若选择加签，把密钥填到 `FR_WEBHOOK_SECRET`。
+
+`FR_HIGHLIGHT_TRAVEL` 可配置一个或多个出行时间（逗号分隔，格式 `YYYY-节日`，如 `2027-五一,2027-国庆`）。命中的笔记在推送中排到最前，标题前加「🔥节日」标记。留空即关闭，不影响看板和入库。
 
 ## 运行
 
