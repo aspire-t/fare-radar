@@ -58,6 +58,22 @@ def _login_alert(notifier) -> RunResult:
     return RunResult(0, True)
 
 
+def _token_alert(notifier, blogger: Blogger) -> None:
+    """token 失效按博主去重告警，避免每轮刷屏。"""
+    key = "_token_alerted"
+    alerts = getattr(notifier, key, None)
+    if alerts is None:
+        alerts = set()
+        setattr(notifier, key, alerts)
+    if blogger.user_id in alerts:
+        return
+    alerts.add(blogger.user_id)
+    notifier.send(
+        "机票助手 token 失效",
+        [f"{blogger.name}（{blogger.handle}）的 xsec_token 已失效，请更新后重启"],
+    )
+
+
 def _list_with_token_retry(source: NoteSource, blogger: Blogger) -> list[Note]:
     try:
         return source.list_notes(blogger)
@@ -217,6 +233,10 @@ def run_once(
                 pacing.backoff.record_success(blogger.user_id)
             else:
                 notes = fetch_with_retry(source, blogger, sleep=sleep)
+        except TokenExpiredError:
+            # token 失效不计失败、不退避（否则该博主永久冷却），只告警一次
+            _token_alert(notifier, blogger)
+            continue
         except LoginExpiredError:
             return _login_alert(notifier)
         except Exception as exc:
