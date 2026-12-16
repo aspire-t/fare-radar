@@ -85,3 +85,15 @@ def test_list_notes_parses_real_user_profile_shape():
         Blogger("XIAOYANYA115", "6123689e000000000100930d", "n", "t")
     )
     assert notes == [Note("6a324001000000001003fe5e", "6123689e000000000100930d", "去韩国照抄这份 APP 清单", "ABB6OKw6=")]
+
+
+def test_check_login_raises_unavailable_on_mcp_error():
+    import pytest
+    from fare_radar.source import McpUnavailableError
+
+    class BrokenCaller:
+        def call(self, name, arguments):
+            raise RuntimeError("connection reset")
+
+    with pytest.raises(McpUnavailableError):
+        McpNoteSource(BrokenCaller()).check_login()

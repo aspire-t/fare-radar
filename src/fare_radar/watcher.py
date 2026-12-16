@@ -16,7 +16,7 @@ from .filter import HOLIDAY_KEYWORDS, has_region, match_scope
 from .models import TZ, Note, published_at_from_note_id
 from .notifier import build_cards
 from .pacing import Pacing, assign_tiers, should_skip
-from .source import LoginExpiredError, NoteSource, TokenExpiredError
+from .source import LoginExpiredError, McpUnavailableError, NoteSource, TokenExpiredError
 from .store import Store
 from .travel_date import highlighted_label
 
@@ -50,6 +50,10 @@ def seconds_until_active(now: datetime, start: int, end: int) -> float:
 
 
 def _login_alert(notifier) -> RunResult:
+    """登录失效只在状态从正常变失效时告警一次，避免 MCP 抖动期间反复打扰。"""
+    if getattr(notifier, "_login_alerted", False):
+        return RunResult(0, True)
+    notifier._login_alerted = True
     notifier.send("机票助手 登录失效", ["请重新扫码登录"])
     return RunResult(0, True)
 
@@ -160,10 +164,19 @@ def run_once(
     pacing: Pacing | None = None,
 ) -> RunResult:
     try:
-        if not source.check_login():
-            return _login_alert(notifier)
+        logged_in = source.check_login()
+    except McpUnavailableError as exc:
+        # MCP 网络/超时：按失败轮处理，触发全局退避，但不误报登录失效
+        log.warning("MCP unavailable during login check: %s", exc)
+        if pacing is not None:
+            pacing.backoff.record_global_failure()
+        notifier.send("机票助手 采集失败", ["MCP 服务不可达，请检查"])
+        return RunResult(0, True)
     except LoginExpiredError:
         return _login_alert(notifier)
+    if not logged_in:
+        return _login_alert(notifier)
+    notifier._login_alerted = False
 
     new_notes: list[Note] = []
     pushable: list[Note] = []

@@ -21,6 +21,10 @@ class TokenExpiredError(RuntimeError):
     pass
 
 
+class McpUnavailableError(RuntimeError):
+    """MCP 服务不可达（网络/超时等非登录问题）。"""
+
+
 def _classify_error(message: str) -> RuntimeError | None:
     lowered = message.lower()
     if any(word in lowered for word in ("login", "cookie", "not logged")):
@@ -51,8 +55,8 @@ class McpNoteSource:
     def check_login(self) -> bool:
         try:
             result = self.caller.call("check_login_status", {})
-        except Exception:
-            return False
+        except Exception as exc:
+            raise McpUnavailableError(str(exc)) from exc
         if isinstance(result, dict):
             for key in ("logged_in", "is_logged_in", "success"):
                 if key in result:
