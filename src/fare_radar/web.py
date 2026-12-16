@@ -212,9 +212,13 @@ def api_notes(
         row["_star"] = star_level(row["title"], row["context"])
     if travel:
         rows = [row for row in rows if row["_travel"] and row["_travel"].value == travel]
-    if star.isdigit():
-        threshold = int(star)
-        rows = [row for row in rows if row["_star"] >= threshold]
+    if star:
+        try:
+            threshold = int(star)
+        except ValueError:
+            threshold = None
+        if threshold is not None:
+            rows = [row for row in rows if row["_star"] >= threshold]
     if sort in ("smart", "star"):
         now = datetime.now(TZ)
 

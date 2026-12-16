@@ -57,6 +57,12 @@ def is_ad(note: Note, settings: Settings, client=None, store=None) -> bool:
             json=body,
             timeout=5.0,
         )
+        if response.status_code >= 400:
+            raise httpx.HTTPStatusError(
+                f"HTTP {response.status_code}",
+                request=httpx.Request("POST", "llm"),
+                response=response,
+            )
         content = response.json()["choices"][0]["message"]["content"]
         is_ad_result = content.strip().upper() == "YES"
         label = "YES" if is_ad_result else "NO"
