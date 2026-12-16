@@ -202,10 +202,17 @@ def run_once(
     failed = 0
     scanned = 0
 
-    if pacing is not None and not pacing.tiers:
-        pacing.tiers = assign_tiers(
-            store, [b.user_id for b in settings.bloggers], datetime.now(TZ)
+    if pacing is not None:
+        now = datetime.now(TZ)
+        stale = (
+            pacing.tiers_updated_at is not None
+            and (now - pacing.tiers_updated_at) >= timedelta(hours=24)
         )
+        if not pacing.tiers or stale:
+            pacing.tiers = assign_tiers(
+                store, [b.user_id for b in settings.bloggers], now
+            )
+            pacing.tiers_updated_at = now
     if pacing is not None:
         pacing.skipped.clear()
 

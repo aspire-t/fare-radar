@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -45,7 +46,8 @@ def should_skip(blogger_id: str, tier: str, round_index: int, low_every: int) ->
     """高频从不跳过；低频每 low_every 轮扫一次，用稳定哈希分散到不同轮次。"""
     if tier != "low" or low_every <= 1:
         return False
-    return round_index % low_every != hash(blogger_id) % low_every
+    slot = hashlib.md5(blogger_id.encode()).digest()[0] % low_every
+    return round_index % low_every != slot
 
 
 class Backoff:
@@ -88,3 +90,4 @@ class Pacing:
     round_index: int = 0
     backoff: Backoff = field(default_factory=Backoff)
     skipped: set[str] = field(default_factory=set)
+    tiers_updated_at: datetime | None = None

@@ -111,3 +111,24 @@ def test_global_pause_capped_at_4_hours():
     for _ in range(10):
         b.record_global_failure()
     assert b.global_pause(3600) == 4 * 3600
+
+
+def test_stable_hash_slot(monkeypatch):
+    import hashlib
+    import builtins
+    from fare_radar import pacing
+    bid = "another-id-xyz"
+    slot = hashlib.md5(bid.encode()).digest()[0] % 3
+    # 若实现仍用内置 hash，替换后会得到错误结果
+    monkeypatch.setattr(builtins, "hash", lambda _s: 999)
+    for r in range(3):
+        assert pacing.should_skip(bid, "low", r, 3) == (r % 3 != slot)
+
+
+def test_pacing_has_tiers_updated_at():
+    from datetime import datetime, timezone
+    from fare_radar.pacing import Pacing
+    p = Pacing(tiers={})
+    assert p.tiers_updated_at is None
+    p2 = Pacing(tiers={}, tiers_updated_at=datetime(2026, 12, 1, tzinfo=timezone.utc))
+    assert p2.tiers_updated_at is not None

@@ -163,3 +163,17 @@ def test_pacing_alerts_when_all_scanned_fail(store):
     n = notifier()
     run_once(s, src, store, n, sleep=lambda _: None, pacing=pacing)
     assert any("采集失败" in title for title, _ in n.messages)
+
+
+def test_tiers_refreshed_after_24h(store, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from fare_radar import watcher
+    from fare_radar.pacing import Pacing
+
+    old = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    pacing = Pacing(tiers={UID: "low"}, tiers_updated_at=old)
+    src = Source()
+    run_once(settings(), src, store, notifier(), sleep=lambda _: None, pacing=pacing)
+    # 25 小时后应重算，时间戳被刷新
+    assert pacing.tiers_updated_at is not None
+    assert pacing.tiers_updated_at > old
