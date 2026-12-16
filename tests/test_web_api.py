@@ -377,3 +377,21 @@ def test_llm_calls_pagination(populated_db):
     assert len(body["calls"]) == 2
     assert body["calls"][0]["title"] == "标题4"
     assert populated_db.get("/api/llm-calls", params={"limit": 2, "offset": 2}).json()["calls"][0]["title"] == "标题2"
+
+
+def test_rows_cache_invalidates_on_db_change(populated_db):
+    from fare_radar import web
+
+    web._rows_cache.clear()
+    assert len(web._load_rows()) == 1
+    assert len(web._load_rows()) == 1  # 缓存命中
+
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute(
+        "INSERT INTO notes VALUES (?,?,?,?,?,?)",
+        ("new-note", "6123689e000000000100930d", "新笔记", "t", "2026-12-16", ""),
+    )
+    c.commit()
+    c.close()
+    assert len(web._load_rows()) == 2  # mtime/size 变化 → 重算
+    web._rows_cache.clear()

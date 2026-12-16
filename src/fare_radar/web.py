@@ -18,6 +18,44 @@ from .web_data import filter_notes, published_at_from_note_id, sort_notes
 
 app = FastAPI(title="fare-radar dashboard")
 
+_rows_cache: dict[str, tuple[tuple, list[dict]]] = {}
+
+
+def _load_rows() -> list[dict]:
+    """按 DB 文件指纹缓存基础行，避免每次请求重做时间解析。
+
+    前提：SQLite 使用 delete/truncate journal（当前配置）。若改为 WAL，
+    主库 mtime 可能不变，需把 -wal 文件指纹一并纳入 key。
+    """
+    path = Path(app.state.db_path)
+    stat = path.stat()
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    cached = _rows_cache.get(str(path))
+    if cached and cached[0] == key:
+        return [dict(row) for row in cached[1]]
+    with sqlite3.connect(path) as conn:
+        has_context = "context" in {
+            row[1] for row in conn.execute("PRAGMA table_info(notes)").fetchall()
+        }
+        select = (
+            "SELECT note_id, blogger_user_id, title, xsec_token, context FROM notes"
+            if has_context
+            else "SELECT note_id, blogger_user_id, title, xsec_token, '' FROM notes"
+        )
+        raw = conn.execute(select).fetchall()
+    rows = [
+        {
+            "note_id": nid,
+            "blogger_user_id": uid,
+            "title": title,
+            "context": context,
+            "published_at": published_at_from_note_id(nid),
+        }
+        for nid, uid, title, _token, context in raw
+    ]
+    _rows_cache[str(path)] = (key, rows)
+    return rows
+
 
 def configure(db_path: Path, config_path: Path) -> None:
     app.state.db_path = Path(db_path)
@@ -153,26 +191,7 @@ def api_notes(
         raise HTTPException(status_code=503, detail="not configured")
     start_date = _parse_date(start)
     end_date = _parse_date(end)
-    with sqlite3.connect(app.state.db_path) as conn:
-        has_context = "context" in {
-            row[1] for row in conn.execute("PRAGMA table_info(notes)").fetchall()
-        }
-        select = (
-            "SELECT note_id, blogger_user_id, title, xsec_token, context FROM notes"
-            if has_context
-            else "SELECT note_id, blogger_user_id, title, xsec_token, '' FROM notes"
-        )
-        raw = conn.execute(select).fetchall()
-    rows = [
-        {
-            "note_id": nid,
-            "blogger_user_id": uid,
-            "title": title,
-            "context": context,
-            "published_at": published_at_from_note_id(nid),
-        }
-        for nid, uid, title, _token, context in raw
-    ]
+    rows = _load_rows()
     rows = filter_notes(rows, blogger_id or None, start_date, end_date)
     if origin or dest:
         filtered = []
