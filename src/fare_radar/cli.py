@@ -19,6 +19,23 @@ from .watcher import in_quiet_window, run_once, seconds_until_active
 
 log = logging.getLogger(__name__)
 
+
+def _load_dotenv(path: Path) -> None:
+    """把 .env 里的 FR_* 变量补进环境（不覆盖已有值），无需额外依赖。"""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if key.startswith("FR_") and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
 MCP_ENDPOINT = os.getenv("FR_MCP_ENDPOINT", "http://localhost:18060/mcp")
 
 

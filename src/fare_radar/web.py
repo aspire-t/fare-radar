@@ -243,6 +243,11 @@ def api_notes(
     return {"total": len(rows), "notes": notes}
 
 
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
 @app.get("/go/{note_id}")
 def go(note_id: str):
     if not _ready():
@@ -269,5 +274,9 @@ def index():
 
 
 if __name__ == "__main__":
-    configure(Path("/app/data/state.sqlite3"), Path("/app/config/bloggers.yaml"))
+    import os
+    configure(
+        Path(os.getenv("FR_DB_PATH", "/app/data/state.sqlite3")),
+        Path(os.getenv("FR_CONFIG_PATH", "/app/config/bloggers.yaml")),
+    )
     uvicorn.run(app, host="0.0.0.0", port=8090)

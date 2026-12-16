@@ -13,7 +13,7 @@ services:
       - ./docker-data/mcp:/app/data
       - ./docker-data/images:/app/images:ro
     ports:
-      - "18060:18060"
+      - "127.0.0.1:18060:18060"
 
   fare-radar:
     build: .
@@ -44,12 +44,21 @@ services:
       - ./docker-data/watch:/app/data
 
   web:
+    build: .
     image: fare-radar:local
     container_name: fare-radar-web
     restart: unless-stopped
     command: ["python", "-m", "fare_radar.web"]
+    environment:
+      FR_DB_PATH: ${FR_DB_PATH:-/app/data/state.sqlite3}
+      FR_CONFIG_PATH: ${FR_CONFIG_PATH:-/app/config/bloggers.yaml}
     volumes:
       - ./docker-data/watch:/app/data:ro
       - ./config/bloggers.yaml:/app/config/bloggers.yaml:ro
     ports:
       - "127.0.0.1:8090:8090"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

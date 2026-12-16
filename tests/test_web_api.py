@@ -395,3 +395,9 @@ def test_rows_cache_invalidates_on_db_change(populated_db):
     c.close()
     assert len(web._load_rows()) == 2  # mtime/size 变化 → 重算
     web._rows_cache.clear()
+
+
+def test_healthz(populated_db):
+    r = populated_db.get("/healthz")
+    assert r.status_code == 200
+    assert r.json() == {"ok": True}
