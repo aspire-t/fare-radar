@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Sequence
 
@@ -110,3 +110,22 @@ class Store:
                 "VALUES (?, ?, ?, ?)",
                 (note.note_id, note.title, verdict, datetime.now(timezone.utc).isoformat()),
             )
+
+    def cached_llm_verdict(self, note_id: str) -> str | None:
+        """取最近一次有效判定（YES/NO）；ERROR 视为无缓存，允许重试。"""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT verdict FROM llm_calls WHERE note_id = ? "
+                "ORDER BY id DESC LIMIT 1",
+                (note_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        verdict = row[0]
+        return verdict if verdict in {"YES", "NO"} else None
+
+    def prune_llm_calls(self, keep_days: int = 90) -> int:
+        cutoff = (datetime.now(timezone.utc) - timedelta(days=keep_days)).isoformat()
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM llm_calls WHERE created_at < ?", (cutoff,))
+            return cur.rowcount

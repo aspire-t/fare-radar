@@ -197,6 +197,11 @@ def run_once(
     notifier._login_alerted = False
     notifier._mcp_unavailable_alerted = False
 
+    try:
+        store.prune_llm_calls(keep_days=90)
+    except Exception as exc:
+        log.warning("llm call prune failed: %s", exc)
+
     new_notes: list[Note] = []
     pushable: list[Note] = []
     failed = 0

@@ -150,3 +150,29 @@ def test_store_failure_does_not_affect_verdict(note, settings):
 
 def test_no_store_skips_recording(note, settings):
     assert is_ad(note, settings, FakeClient(response_with("YES"))) is True
+
+
+def test_cached_verdict_skips_llm(note, settings):
+    class Cached:
+        def cached_llm_verdict(self, note_id):
+            return "YES"
+
+        def record_llm_call(self, note, verdict):
+            raise AssertionError("should not record again")
+
+    client = FakeClient(response_with("NO"))  # 若真调用会返回 NO
+    assert is_ad(note, settings, client, Cached()) is True
+    assert client.calls == []
+
+
+def test_error_verdict_calls_llm_again(note, settings):
+    class Cached:
+        def cached_llm_verdict(self, note_id):
+            return None
+
+        def record_llm_call(self, note, verdict):
+            pass
+
+    client = FakeClient(response_with("YES"))
+    assert is_ad(note, settings, client, Cached()) is True
+    assert len(client.calls) == 1

@@ -28,6 +28,15 @@ def _record(store, note: Note, verdict: str) -> None:
 
 
 def is_ad(note: Note, settings: Settings, client=None, store=None) -> bool:
+    if store is not None:
+        try:
+            cached = store.cached_llm_verdict(note.note_id)
+        except Exception as exc:
+            log.warning("llm cache lookup failed for %s: %s", note.note_id, exc)
+        else:
+            if cached is not None:
+                log.info("ad check %s: %s (cached)", note.note_id, cached)
+                return cached == "YES"
     if client is None:
         client = httpx.Client()
     headers = {"Content-Type": "application/json"}

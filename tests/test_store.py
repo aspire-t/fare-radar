@@ -111,3 +111,32 @@ def test_blogger_user_id_index_exists(tmp_path):
         idx = c.execute("PRAGMA index_list(notes)").fetchall()
     names = {row[1] for row in idx}
     assert "idx_notes_blogger" in names
+
+
+def test_cached_llm_verdict(tmp_path):
+    from fare_radar.models import Note
+    s = Store(tmp_path / "s.db")
+    s.initialize()
+    assert s.cached_llm_verdict("n1") is None
+    s.record_llm_call(Note("n1", "u1", "标题", "tok"), "YES")
+    assert s.cached_llm_verdict("n1") == "YES"
+    s.record_llm_call(Note("n1", "u1", "标题", "tok"), "ERROR")
+    assert s.cached_llm_verdict("n1") is None  # ERROR 不复用
+
+
+def test_prune_llm_calls(tmp_path):
+    import sqlite3
+    from datetime import datetime, timedelta, timezone
+    s = Store(tmp_path / "s.db")
+    s.initialize()
+    old = (datetime.now(timezone.utc) - timedelta(days=100)).isoformat()
+    new = datetime.now(timezone.utc).isoformat()
+    with sqlite3.connect(s.db_path) as c:
+        for i, ts in enumerate((old, new)):
+            c.execute(
+                "INSERT INTO llm_calls (note_id,title,verdict,created_at) VALUES (?,?,?,?)",
+                (f"n{i}", "t", "YES", ts),
+            )
+    assert s.prune_llm_calls(keep_days=90) == 1
+    with sqlite3.connect(s.db_path) as c:
+        assert c.execute("SELECT COUNT(*) FROM llm_calls").fetchone()[0] == 1
