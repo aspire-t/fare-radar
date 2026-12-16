@@ -59,7 +59,7 @@ def _find_holiday(title: str) -> str | None:
 
 def _find_year(title: str) -> int | None:
     # 四位年份（20xx） anywhere in title；两位年份必须带「年」或紧贴节日，避免把价格当年份
-    m = re.search(r"20\d{2}", title)
+    m = re.search(r"20\d{2}(?![\d元kK])", title)
     if m:
         return int(m.group(0))
     m = re.search(r"\d{2}年", title)
@@ -84,7 +84,7 @@ def parse_travel_date(title: str, published_at: datetime | None) -> TravelDate |
         return None
     holiday_day = _holiday_date(holiday, published_at.year)
     candidate = published_at.date()
-    if candidate > holiday_day + timedelta(days=30):
+    if candidate > holiday_day:
         return TravelDate(published_at.year + 1, holiday)
     return TravelDate(published_at.year, holiday)
 

@@ -76,3 +76,26 @@ def test_highlighted_label_unknown_time():
 
 def test_highlighted_label_typo_config():
     assert highlighted_label("27年正五一上海往返美国", NOW, ("2027-不存在的节日",)) is None
+
+
+def test_price_not_treated_as_year():
+    # 2025元 是价格不是年份 → 回落按发布时间推断（2026-12 发布 → 2027 五一）
+    d = parse_travel_date("正五一上海往返曼谷2025元", datetime(2026, 12, 15, tzinfo=TZ))
+    assert d.year == 2027 and d.holiday == "五一"
+
+
+def test_normal_four_digit_year_still_parsed():
+    d = parse_travel_date("2027年五一上海往返美国", datetime(2026, 12, 15, tzinfo=TZ))
+    assert d.year == 2027 and d.holiday == "五一"
+
+
+def test_new_year_does_not_resolve_to_past():
+    # 1月15日提元旦 → 已过去的元旦，应滚到下一年
+    d = parse_travel_date("元旦上海往返东京", datetime(2027, 1, 15, tzinfo=TZ))
+    assert d.year == 2028 and d.holiday == "元旦"
+
+
+def test_new_year_same_day_still_current_year():
+    # 元旦当天发布仍在当年
+    d = parse_travel_date("元旦上海往返东京", datetime(2027, 1, 1, tzinfo=TZ))
+    assert d.year == 2027 and d.holiday == "元旦"
