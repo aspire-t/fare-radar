@@ -97,3 +97,15 @@ def test_check_login_raises_unavailable_on_mcp_error():
 
     with pytest.raises(McpUnavailableError):
         McpNoteSource(BrokenCaller()).check_login()
+
+
+def test_check_login_propagates_login_expired():
+    import pytest
+    from fare_radar.source import LoginExpiredError
+
+    class LoginCaller:
+        def call(self, name, arguments):
+            raise LoginExpiredError("not logged in")
+
+    with pytest.raises(LoginExpiredError):
+        McpNoteSource(LoginCaller()).check_login()

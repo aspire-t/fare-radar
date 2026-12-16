@@ -186,13 +186,16 @@ def run_once(
         log.warning("MCP unavailable during login check: %s", exc)
         if pacing is not None:
             pacing.backoff.record_global_failure()
-        notifier.send("机票助手 采集失败", ["MCP 服务不可达，请检查"])
+        if not getattr(notifier, "_mcp_unavailable_alerted", False):
+            notifier._mcp_unavailable_alerted = True
+            notifier.send("机票助手 采集失败", ["MCP 服务不可达，请检查"])
         return RunResult(0, True)
     except LoginExpiredError:
         return _login_alert(notifier)
     if not logged_in:
         return _login_alert(notifier)
     notifier._login_alerted = False
+    notifier._mcp_unavailable_alerted = False
 
     new_notes: list[Note] = []
     pushable: list[Note] = []

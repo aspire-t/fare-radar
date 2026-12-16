@@ -55,6 +55,8 @@ class McpNoteSource:
     def check_login(self) -> bool:
         try:
             result = self.caller.call("check_login_status", {})
+        except (LoginExpiredError, TokenExpiredError):
+            raise
         except Exception as exc:
             raise McpUnavailableError(str(exc)) from exc
         if isinstance(result, dict):

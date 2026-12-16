@@ -25,3 +25,16 @@ def test_log_notifier_noop(caplog):
     with caplog.at_level("INFO"):
         post("", {"msgtype": "text"})
     assert "notification(noop)" in caplog.text
+
+
+def test_check_handles_unavailable_mcp(monkeypatch):
+    from fare_radar import cli
+    from fare_radar.source import McpUnavailableError
+
+    class BrokenSource:
+        def check_login(self):
+            raise McpUnavailableError("down")
+
+    monkeypatch.setattr(cli, "McpNoteSource", lambda _caller: BrokenSource())
+    monkeypatch.setattr(cli, "make_mcp_caller", lambda _endpoint: object())
+    assert cli.main(["--check"]) == 1

@@ -90,7 +90,11 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if args.check:
-        ok = source.check_login()
+        try:
+            ok = source.check_login()
+        except Exception as exc:
+            print(f"login check failed: {exc}")
+            return 1
         print("login ok" if ok else "login expired — please scan QR code again")
         return 0 if ok else 1
 

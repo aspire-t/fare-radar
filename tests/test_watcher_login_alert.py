@@ -63,3 +63,11 @@ def test_login_alert_deduped(store):
     run_once(settings(), s, store, n, sleep=lambda _: None)
     run_once(settings(), s, store, n, sleep=lambda _: None)
     assert sum("登录失效" in t for t in n.messages) == 1
+
+
+def test_mcp_unavailable_alert_deduped(store):
+    n = Notifier()
+    src = UnavailableSource()
+    for _ in range(2):
+        run_once(settings(), src, store, n, sleep=lambda _: None)
+    assert sum("采集失败" in t for t in n.messages) == 1
