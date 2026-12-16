@@ -102,3 +102,12 @@ def test_record_llm_call(tmp_path):
             "SELECT note_id, title, verdict FROM llm_calls ORDER BY id"
         ).fetchall()
     assert rows == [("n1", "五一机票", "YES"), ("n2", "上海往返日本", "NO")]
+
+
+def test_blogger_user_id_index_exists(tmp_path):
+    s = Store(tmp_path / "s.db")
+    s.initialize()
+    with sqlite3.connect(s.db_path) as c:
+        idx = c.execute("PRAGMA index_list(notes)").fetchall()
+    names = {row[1] for row in idx}
+    assert "idx_notes_blogger" in names
