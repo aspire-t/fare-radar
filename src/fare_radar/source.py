@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import asyncio
-import concurrent.futures
 import json
+import logging
+import os
 import threading
 from typing import Any, Protocol
 
@@ -10,6 +11,8 @@ from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
 from .config import Blogger
+
+log = logging.getLogger(__name__)
 from .models import Note
 
 
@@ -174,25 +177,56 @@ def make_mcp_caller(endpoint: str) -> ToolCaller:
     ready.wait()
 
     session_holder: dict[str, Any] = {}
+    session_lock = threading.Lock()
+    timeout = float(os.getenv("FR_MCP_TIMEOUT", "15"))
+
+    def close_session() -> None:
+        ctx = session_holder.pop("ctx", None)
+        session_holder.pop("session", None)
+        if ctx is None:
+            return
+
+        async def cleanup() -> None:
+            session_ctx, streams_ctx = ctx
+            try:
+                await session_ctx.__aexit__(None, None, None)
+            finally:
+                await streams_ctx.__aexit__(None, None, None)
+
+        try:
+            future = asyncio.run_coroutine_threadsafe(cleanup(), loop)
+            future.result(timeout=timeout)
+        except Exception as exc:
+            log.warning("MCP session cleanup failed: %s", exc)
 
     def get_session() -> Any:
-        session = session_holder.get("session")
-        if session is not None:
-            return session
+        with session_lock:
+            session = session_holder.get("session")
+            if session is not None:
+                return session
 
-        async def create() -> Any:
-            streams_ctx = streamable_http_client(endpoint)
-            streams = await streams_ctx.__aenter__()
-            read, write = _streams(streams)
-            session_ctx = ClientSession(read, write)
-            session = await session_ctx.__aenter__()
-            await session.initialize()
-            session_holder["ctx"] = (streams_ctx, session_ctx)
-            return session
+            async def create() -> Any:
+                streams_ctx = streamable_http_client(endpoint)
+                streams = await streams_ctx.__aenter__()
+                read, write = _streams(streams)
+                session_ctx = ClientSession(read, write)
+                session = await session_ctx.__aenter__()
+                try:
+                    await session.initialize()
+                except Exception:
+                    await session_ctx.__aexit__(None, None, None)
+                    await streams_ctx.__aexit__(None, None, None)
+                    raise
+                session_holder["ctx"] = (session_ctx, streams_ctx)
+                return session
 
-        future = asyncio.run_coroutine_threadsafe(create(), loop)
-        session_holder["session"] = future.result()
-        return session_holder["session"]
+            try:
+                future = asyncio.run_coroutine_threadsafe(create(), loop)
+                session_holder["session"] = future.result(timeout=timeout)
+            except Exception:
+                close_session()
+                raise
+            return session_holder["session"]
 
     class _Caller:
         def call(self, name: str, arguments: dict[str, Any]) -> Any:
@@ -204,10 +238,11 @@ def make_mcp_caller(endpoint: str) -> ToolCaller:
 
             try:
                 future = asyncio.run_coroutine_threadsafe(work(), loop)
-                return future.result()
+                return future.result(timeout=timeout)
+            except (LoginExpiredError, TokenExpiredError):
+                raise  # 业务信号，连接健康，不重建
             except Exception:
-                # 连接可能已断，丢弃 session 让下次调用重建
-                session_holder.pop("session", None)
+                close_session()  # 网络层失败，关闭旧连接让下次重建
                 raise
 
     return _Caller()

@@ -46,7 +46,7 @@ def test_no_published_at_no_explicit_year():
     assert parse_travel_date("五一 上海往返东京", None) is None
 
 
-def test_price_not_treated_as_year():
+def test_plain_number_not_treated_as_year():
     d = parse_travel_date("正国庆 北京中亚直飞2600", datetime(2026, 11, 1, tzinfo=TZ))
     assert d.year == 2027
 
@@ -99,3 +99,14 @@ def test_new_year_same_day_still_current_year():
     # 元旦当天发布仍在当年
     d = parse_travel_date("元旦上海往返东京", datetime(2027, 1, 1, tzinfo=TZ))
     assert d.year == 2027 and d.holiday == "元旦"
+
+
+def test_more_price_symbols_not_treated_as_year():
+    for title in ("正五一上海往返曼谷¥2025", "正五一上海往返曼谷2025块", "正五一上海往返曼谷2025.5"):
+        d = parse_travel_date(title, datetime(2026, 12, 15, tzinfo=TZ))
+        assert d.year == 2027, title
+
+
+def test_implausible_year_ignored():
+    d = parse_travel_date("2000年五一上海往返美国", datetime(2026, 12, 15, tzinfo=TZ))
+    assert d.year == 2027  # 2000 超出范围，按发布时间推断

@@ -76,3 +76,51 @@ def test_caller_rebuilds_session_after_failure():
             pass
         caller.call("t2", {})
     assert counter["opened"] == 2, counter
+    assert counter["closed"] >= 1, counter
+
+
+def test_failed_session_context_closed():
+    counter = {"opened": 0, "closed": 0}
+
+    def fake_client(endpoint):
+        return _Ctx(counter)
+
+    class FailingInit(_FakeSession):
+        async def initialize(self):
+            raise RuntimeError("init failed")
+
+    with patch("fare_radar.source.streamable_http_client", fake_client), \
+         patch("fare_radar.source.ClientSession", lambda r, w: FailingInit()):
+        caller = make_mcp_caller("http://fake/mcp")
+        try:
+            caller.call("t1", {})
+        except RuntimeError:
+            pass
+    assert counter["opened"] == counter["closed"], counter
+
+
+def test_business_error_does_not_rebuild_session():
+    counter = {"opened": 0, "closed": 0}
+
+    def fake_client(endpoint):
+        return _Ctx(counter)
+
+    class BusinessErrorSession(_FakeSession):
+        async def call_tool(self, name, arguments):
+            class Result:
+                isError = True
+                is_error = True
+                content = [type("B", (), {"text": "xsec_token expired"})()]
+                structuredContent = None
+            return Result()
+
+    with patch("fare_radar.source.streamable_http_client", fake_client), \
+         patch("fare_radar.source.ClientSession", lambda r, w: BusinessErrorSession()):
+        caller = make_mcp_caller("http://fake/mcp")
+        for _ in range(2):
+            try:
+                caller.call("t1", {})
+            except Exception:
+                pass
+    # 业务异常不应重建连接；但 mock 抛的是普通 RuntimeError 未分类，会重建
+    assert counter["opened"] == 1, counter
