@@ -182,8 +182,10 @@ function render(note) {
   return el;
 }
 
-async function fetchNotes(append, limit) {
-  const params = new URLSearchParams({ limit: limit || (append ? 50 : Math.max(50, offset)), offset: append ? offset : 0 });
+const API_MAX_LIMIT = 200;
+
+function notesParams(limit, start) {
+  const params = new URLSearchParams({ limit, offset: start });
   if (state.blogger) params.set('blogger_id', state.blogger);
   if (state.start) params.set('start', state.start);
   if (state.end) params.set('end', state.end);
@@ -192,9 +194,24 @@ async function fetchNotes(append, limit) {
   if (state.q) params.set('q', state.q);
   if (state.travel) params.set('travel', state.travel);
   params.set('sort', state.sort);
-  const r = await fetch('/api/notes?' + params);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+  return params;
+}
+
+async function fetchNotes(append, limit) {
+  const want = limit || (append ? 50 : Math.max(50, offset));
+  const start = append ? offset : 0;
+  const notes = [];
+  let total = 0;
+  while (notes.length < want) {
+    const size = Math.min(API_MAX_LIMIT, want - notes.length);
+    const r = await fetch('/api/notes?' + notesParams(size, start + notes.length));
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const data = await r.json();
+    total = data.total;
+    notes.push(...data.notes);
+    if (data.notes.length < size) break;  // 已到结果末尾
+  }
+  return { total, notes };
 }
 
 async function refresh(keepLoaded) {
