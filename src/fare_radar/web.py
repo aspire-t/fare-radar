@@ -53,8 +53,8 @@ def _load_rows() -> list[dict]:
         }
         for nid, uid, title, _token, context in raw
     ]
-    _rows_cache[str(path)] = (key, rows)
-    return rows
+    _rows_cache[str(path)] = (key, [dict(row) for row in rows])
+    return [dict(row) for row in rows]
 
 
 def configure(db_path: Path, config_path: Path) -> None:

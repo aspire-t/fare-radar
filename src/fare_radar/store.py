@@ -46,6 +46,10 @@ class Store:
                 "CREATE INDEX IF NOT EXISTS idx_notes_blogger "
                 "ON notes(blogger_user_id)"
             )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_llm_calls_note "
+                "ON llm_calls(note_id, id DESC)"
+            )
 
     def is_known_blogger(self, user_id: str) -> bool:
         with self._connect() as conn:
