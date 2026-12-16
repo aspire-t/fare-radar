@@ -20,3 +20,12 @@ def test_dingtalk_secret_signs_url():
     n = WebhookNotifier("dingtalk", "https://h?access_token=x", "SEC", lambda u, p: posted.append((u, p)))
     n.send("标题", ["行"])
     assert "sign=" in posted[0][0]
+
+
+def test_feishu_alert_has_no_markdown_asterisks():
+    posted = []
+    n = WebhookNotifier("feishu", "https://h", None, lambda u, p: posted.append(p))
+    n.send("机票助手 登录失效", ["请重新扫码登录"])
+    text = posted[0]["content"]["text"]
+    assert "**" not in text
+    assert text.startswith("机票助手 登录失效")

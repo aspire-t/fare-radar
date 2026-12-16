@@ -63,6 +63,7 @@
   .title { font-size: 15px; font-weight: 550; flex: 1; word-break: break-word; }
   .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
   .meta a { color: var(--accent); text-decoration: none; margin-left: 12px; }
+  .ad-badge { color: #dc2626; margin-left: 10px; }
   .meta a:hover { text-decoration: underline; }
   .empty {
     text-align: center; color: var(--muted); padding: 48px 0; font-size: 14px;
@@ -117,6 +118,12 @@
         <option value="time">发布时间</option>
         <option value="smart">推荐排序</option>
       </select>
+      <select id="star">
+        <option value="">全部星级</option>
+        <option value="5">5 星及以上</option>
+        <option value="4">4 星及以上</option>
+        <option value="3">3 星及以上</option>
+      </select>
       <input type="text" id="q" placeholder="搜索标题…">
       <button class="primary" id="apply2">应用</button>
     </div>
@@ -143,7 +150,7 @@
   <button id="more" hidden>加载更多</button>
 </div>
 <script>
-const state = { blogger: '', start: '', end: '', origin: '', dest: '', q: '', travel: '', sort: 'time' };
+const state = { blogger: '', start: '', end: '', origin: '', dest: '', q: '', travel: '', sort: 'time', star: '' };
 let offset = 0;
 let total = 0;
 let llmOffset = 0;
@@ -170,7 +177,7 @@ function esc(s) {
 }
 
 function render(note) {
-  const stars = '★'.repeat(note.star_level) + '☆'.repeat(5 - note.star_level);
+  const stars = note.star_level <= 1 ? '' : '★'.repeat(note.star_level) + '☆'.repeat(5 - note.star_level);
   const el = document.createElement('div');
   el.className = 'card';
   el.innerHTML =
@@ -178,6 +185,7 @@ function render(note) {
     `<span class="title">${esc(note.title)}</span></div>` +
     `<div class="meta">${esc(note.blogger_name)} · ${esc(fmtDate(note.published_at))}` +
     (note.travel_label ? ` · 出行 ${esc(note.travel_label)}` : '') +
+    (note.ad_verdict ? `<span class="ad-badge">已过滤：广告</span>` : '') +
     `<a href="/go/${encodeURIComponent(note.note_id)}">查看笔记 →</a></div>`;
   return el;
 }
@@ -193,6 +201,7 @@ function notesParams(limit, start) {
   if (state.dest) params.set('dest', state.dest);
   if (state.q) params.set('q', state.q);
   if (state.travel) params.set('travel', state.travel);
+  if (state.star) params.set('star', state.star);
   params.set('sort', state.sort);
   return params;
 }
@@ -240,6 +249,7 @@ async function apply() {
   state.dest = $('dest').value;
   state.q = $('q').value.trim();
   state.travel = $('travel').value;
+  state.star = $('star').value;
   state.sort = $('sort').value;
   offset = 0;
   await refresh();

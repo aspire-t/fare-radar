@@ -137,7 +137,7 @@ def test_is_ad_records_no(note, settings):
 def test_is_ad_records_error(note, settings):
     store = RecordingStore()
     assert is_ad(note, settings, FakeClient(exc=httpx.TimeoutException("t")), store) is False
-    assert store.calls == [(note.note_id, "ERROR")]
+    assert store.calls == [(note.note_id, "ERROR:timeout")]
 
 
 def test_store_failure_does_not_affect_verdict(note, settings):
@@ -176,3 +176,24 @@ def test_error_verdict_calls_llm_again(note, settings):
     client = FakeClient(response_with("YES"))
     assert is_ad(note, settings, client, Cached()) is True
     assert len(client.calls) == 1
+
+
+def test_error_category_parse(note, settings):
+    class Store:
+        def cached_llm_verdict(self, nid): return None
+        def record_llm_call(self, n, verdict): self.verdict = verdict
+    s = Store()
+    class BadJson:
+        def post(self, *a, **k):
+            r = httpx.Response(200, text="not json")
+            return r
+    is_ad(note, settings, BadJson(), s)
+    assert s.verdict == "ERROR:parse"
+
+
+def test_error_category_other_is_not_cached(note, settings, tmp_path):
+    from fare_radar.store import Store as RealStore
+    s = RealStore(tmp_path / "t.db")
+    s.initialize()
+    s.record_llm_call(note, "ERROR:timeout")
+    assert s.cached_llm_verdict(note.note_id) is None

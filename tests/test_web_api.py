@@ -401,3 +401,27 @@ def test_healthz(populated_db):
     r = populated_db.get("/healthz")
     assert r.status_code == 200
     assert r.json() == {"ok": True}
+
+
+def test_star_filter(populated_db):
+    import sqlite3
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute("UPDATE notes SET title=? WHERE note_id=?", ("正五一上海往返美国4299", "609a42f4000000000100956b"))
+    c.execute("INSERT INTO notes VALUES (?,?,?,?,?,?)", ("n-low", "6123689e000000000100930d", "普通笔记", "t", "2026-12-16", ""))
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes", params={"star": "4"})
+    assert r.json()["total"] == 1
+    assert r.json()["notes"][0]["title"] == "正五一上海往返美国4299"
+
+
+def test_ad_verdict_in_notes(populated_db):
+    import sqlite3
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute("CREATE TABLE IF NOT EXISTS llm_calls (id INTEGER PRIMARY KEY AUTOINCREMENT, note_id TEXT, title TEXT, verdict TEXT, created_at TEXT)")
+    c.execute("INSERT INTO llm_calls (note_id,title,verdict,created_at) VALUES (?,?,?,?)",
+              ("609a42f4000000000100956b", "测试笔记", "YES", "2026-12-16T00:00:00+00:00"))
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/notes")
+    assert r.json()["notes"][0]["ad_verdict"] == "YES"

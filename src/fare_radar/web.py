@@ -183,6 +183,7 @@ def api_notes(
     dest: str = "",
     q: str = "",
     travel: str = "",
+    star: str = "",
     sort: str = "",
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
@@ -211,6 +212,9 @@ def api_notes(
         row["_star"] = star_level(row["title"], row["context"])
     if travel:
         rows = [row for row in rows if row["_travel"] and row["_travel"].value == travel]
+    if star.isdigit():
+        threshold = int(star)
+        rows = [row for row in rows if row["_star"] >= threshold]
     if sort in ("smart", "star"):
         now = datetime.now(TZ)
 
@@ -229,6 +233,24 @@ def api_notes(
         )
     else:
         rows = sort_notes(rows)
+    page = rows[offset : offset + limit]
+    page_ids = [row["note_id"] for row in page]
+    ad_verdicts: dict[str, str] = {}
+    if page_ids:
+        with sqlite3.connect(app.state.db_path) as conn:
+            has_calls = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='llm_calls'"
+            ).fetchone()
+            if has_calls:
+                placeholders = ",".join("?" * len(page_ids))
+                found = conn.execute(
+                    f"SELECT note_id, verdict FROM llm_calls "
+                    f"WHERE note_id IN ({placeholders}) AND verdict LIKE 'YES%' "
+                    f"ORDER BY id DESC",
+                    page_ids,
+                ).fetchall()
+                for nid, verdict in found:
+                    ad_verdicts.setdefault(nid, verdict)
     notes = [
         {
             "note_id": row["note_id"],
@@ -237,8 +259,9 @@ def api_notes(
             "published_at": row["published_at"].isoformat() if row["published_at"] else None,
             "star_level": row["_star"],
             "travel_label": row["_travel"].label if row["_travel"] else None,
+            "ad_verdict": ad_verdicts.get(row["note_id"]),
         }
-        for row in rows[offset : offset + limit]
+        for row in page
     ]
     return {"total": len(rows), "notes": notes}
 

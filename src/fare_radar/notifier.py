@@ -52,7 +52,8 @@ class WebhookNotifier:
         return f"{mark}{prefix}{note.title}"
 
     def build_payload(self, title: str, lines: list[str]) -> dict:
-        body = "\n".join([f"**{title}**", *lines])
+        heading = title if self.platform == "feishu" else f"**{title}**"
+        body = "\n".join([heading, *lines])
         if self.platform == "wecom":
             return {"msgtype": "markdown", "markdown": {"content": body}}
         if self.platform == "dingtalk":

@@ -64,6 +64,14 @@ def is_ad(note: Note, settings: Settings, client=None, store=None) -> bool:
         _record(store, note, label)
         return is_ad_result
     except Exception as exc:
-        log.warning("ad check failed for %s: %s", note.note_id, exc)
-        _record(store, note, "ERROR")
+        if isinstance(exc, httpx.TimeoutException):
+            category = "timeout"
+        elif isinstance(exc, httpx.HTTPStatusError):
+            category = "http"
+        elif isinstance(exc, (ValueError, KeyError, TypeError)):
+            category = "parse"
+        else:
+            category = "other"
+        log.warning("ad check failed for %s (%s): %s", note.note_id, category, exc)
+        _record(store, note, f"ERROR:{category}")
         return False

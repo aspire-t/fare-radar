@@ -323,9 +323,11 @@ def run_once(
                 owned_client.close()
 
     if flight_notes:
-        title = f"机票助手 发现 {len(flight_notes)} 条机票信息"
+        batches = list(build_cards(flight_notes))
         try:
-            for batch in build_cards(flight_notes):
+            for index, batch in enumerate(batches, 1):
+                suffix = f"（第 {index}/{len(batches)} 批）" if len(batches) > 1 else ""
+                title = f"机票助手 发现 {len(batch)} 条机票信息{suffix}"
                 notifier.send_notes(title, batch, names)
         except Exception as exc:
             log.warning("notification failed: %s", exc)
