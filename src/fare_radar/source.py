@@ -161,27 +161,53 @@ def _streams(value: Any) -> tuple[Any, Any]:
 
 
 def make_mcp_caller(endpoint: str) -> ToolCaller:
+    """长驻一个事件循环与 MCP session，跨调用复用连接。"""
+    loop = asyncio.new_event_loop()
+    ready = threading.Event()
+
+    def run_loop() -> None:
+        asyncio.set_event_loop(loop)
+        ready.set()
+        loop.run_forever()
+
+    threading.Thread(target=run_loop, daemon=True, name="mcp-loop").start()
+    ready.wait()
+
+    session_holder: dict[str, Any] = {}
+
+    def get_session() -> Any:
+        session = session_holder.get("session")
+        if session is not None:
+            return session
+
+        async def create() -> Any:
+            streams_ctx = streamable_http_client(endpoint)
+            streams = await streams_ctx.__aenter__()
+            read, write = _streams(streams)
+            session_ctx = ClientSession(read, write)
+            session = await session_ctx.__aenter__()
+            await session.initialize()
+            session_holder["ctx"] = (streams_ctx, session_ctx)
+            return session
+
+        future = asyncio.run_coroutine_threadsafe(create(), loop)
+        session_holder["session"] = future.result()
+        return session_holder["session"]
+
     class _Caller:
         def call(self, name: str, arguments: dict[str, Any]) -> Any:
-            future: concurrent.futures.Future[Any] = concurrent.futures.Future()
+            session = get_session()
 
-            def runner() -> None:
-                async def work() -> Any:
-                    async with streamable_http_client(endpoint) as streams:
-                        read, write = _streams(streams)
-                        async with ClientSession(read, write) as session:
-                            await session.initialize()
-                            response = await session.call_tool(name, arguments)
-                            return _tool_result_to_python(response)
+            async def work() -> Any:
+                response = await session.call_tool(name, arguments)
+                return _tool_result_to_python(response)
 
-                try:
-                    future.set_result(asyncio.run(work()))
-                except BaseException as exc:
-                    future.set_exception(exc)
-
-            thread = threading.Thread(target=runner)
-            thread.start()
-            thread.join()
-            return future.result()
+            try:
+                future = asyncio.run_coroutine_threadsafe(work(), loop)
+                return future.result()
+            except Exception:
+                # 连接可能已断，丢弃 session 让下次调用重建
+                session_holder.pop("session", None)
+                raise
 
     return _Caller()
