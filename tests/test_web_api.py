@@ -425,3 +425,22 @@ def test_ad_verdict_in_notes(populated_db):
     c.close()
     r = populated_db.get("/api/notes")
     assert r.json()["notes"][0]["ad_verdict"] == "YES"
+
+
+def test_note_context_endpoint(populated_db):
+    import sqlite3
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute("UPDATE notes SET context=? WHERE note_id=?",
+              ("正文内容第一行\n第二行", "609a42f4000000000100956b"))
+    c.commit()
+    c.close()
+    r = populated_db.get("/api/note/609a42f4000000000100956b")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["note_id"] == "609a42f4000000000100956b"
+    assert data["context"] == "正文内容第一行\n第二行"
+
+
+def test_note_context_endpoint_missing(populated_db):
+    r = populated_db.get("/api/note/does-not-exist")
+    assert r.status_code == 404

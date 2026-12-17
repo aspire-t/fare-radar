@@ -3,162 +3,291 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>fare-radar 数据看板</title>
+<meta name="color-scheme" content="light">
+<title>fare radar · 机票笔记雷达</title>
 <style>
   :root {
-    --bg: #f5f6f8;
-    --card: #ffffff;
-    --text: #1f2329;
-    --muted: #8a9099;
-    --border: #e5e7eb;
-    --accent: #2563eb;
-    --star: #f59e0b;
+    --paper: #FBFAF8;
+    --ink: #14181B;
+    --ink-2: #5A6168;
+    --ink-3: #9BA0A5;
+    --blue: #1B3FD8;
+    --blue-wash: #ECF0FF;
+    --red: #D93A2B;
+    --line: #E2E1DC;
   }
   * { box-sizing: border-box; }
+  html { background: var(--paper); }
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    line-height: 1.5;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC",
+                 "Microsoft YaHei", sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
-  h1 { font-size: 22px; margin: 0 0 16px; font-weight: 650; }
-  .stats {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
-    margin-bottom: 20px;
+  button, input, select { font: inherit; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 44px 40px 100px; }
+
+  /* 报头：大字号粗标题，一次揭示动画 */
+  .masthead {
+    display: flex; align-items: flex-end; justify-content: space-between;
+    gap: 24px; padding-bottom: 20px; border-bottom: 3px solid var(--ink);
+    animation: rise 650ms cubic-bezier(.2,.7,.2,1) both;
   }
-  .stat {
-    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-    padding: 14px 16px;
+  .brand-name { font-size: 34px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+  .brand-sub { font-size: 12px; color: var(--ink-2); margin-left: 14px; font-weight: 500; }
+  .readouts { display: flex; gap: 28px; }
+  .readout { text-align: right; }
+  .readout b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .readout span { font-size: 10px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .08em; }
+  #s-result { color: var(--blue); }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
-  .stat .num { font-size: 24px; font-weight: 650; }
-  .stat .label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* 筛选：一行、即时生效 */
   .filters {
-    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-    padding: 16px; margin-bottom: 16px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+    padding: 18px 0; border-bottom: 1px solid var(--line);
+    animation: rise 650ms cubic-bezier(.2,.7,.2,1) 100ms both;
   }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .row + .row { margin-top: 12px; }
-  select, input, button {
-    font: inherit; font-size: 14px; padding: 7px 10px;
-    border: 1px solid var(--border); border-radius: 7px;
-    background: #fff; color: var(--text);
+  select, input {
+    background: var(--paper); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 2px;
+    padding: 6px 9px; font-size: 12px; min-width: 0;
   }
-  select { min-width: 170px; }
-  button { cursor: pointer; }
-  button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .quick button { padding: 5px 10px; font-size: 13px; color: var(--muted); }
-  .quick button.active { color: var(--accent); border-color: var(--accent); }
-  .sep { color: var(--muted); }
-  .count { font-size: 13px; color: var(--muted); margin: 0 0 10px 2px; }
-  .card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-    padding: 14px 16px; margin-bottom: 10px;
+  select:focus, input:focus { border-color: var(--blue); outline: none; }
+  select { min-width: 120px; }
+  input[type="date"] { width: 130px; }
+  input[type="text"] { flex: 1 1 150px; }
+  input::placeholder { color: var(--ink-3); }
+  .sep { color: var(--ink-3); }
+  .quick { display: flex; gap: 6px; margin-left: auto; }
+  .quick button {
+    background: none; border: 1px solid var(--line); border-radius: 2px;
+    color: var(--ink-2); padding: 5px 10px; font-size: 11px; cursor: pointer;
+    transition: all 150ms ease;
   }
-  .card .top { display: flex; align-items: baseline; gap: 10px; }
-  .stars { color: var(--star); font-size: 14px; letter-spacing: 1px; white-space: nowrap; }
-  .title { font-size: 15px; font-weight: 550; flex: 1; word-break: break-word; }
-  .meta { font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .meta a { color: var(--accent); text-decoration: none; margin-left: 12px; }
-  .ad-badge { color: #dc2626; margin-left: 10px; }
-  .meta a:hover { text-decoration: underline; }
-  .empty {
-    text-align: center; color: var(--muted); padding: 48px 0; font-size: 14px;
+  .quick button:hover { border-color: var(--ink); color: var(--ink); }
+  .quick button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  /* 两栏工作区 */
+  .workspace {
+    display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr);
+    gap: 40px; margin-top: 32px; align-items: start;
   }
-  .llm-panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 16px; }
-  .llm-head { padding: 12px 16px; cursor: pointer; font-size: 14px; font-weight: 550; }
-  .llm-body { border-top: 1px solid var(--border); padding: 8px 16px 14px; }
-  .llm-body[hidden] { display: none; }
-  .llm-row { display: grid; grid-template-columns: 130px 1fr 56px; gap: 10px; padding: 8px 0; font-size: 13px; border-bottom: 1px solid var(--border); }
-  .llm-row:last-child { border-bottom: none; }
-  .llm-title { word-break: break-word; }
-  .llm-verdict { text-align: right; font-weight: 550; }
-  .llm-verdict.yes { color: #dc2626; }
-  .llm-verdict.no { color: #16a34a; }
-  .llm-verdict.error { color: var(--muted); }
-  .llm-pager { display: flex; gap: 10px; align-items: center; justify-content: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .list-head {
+    display: flex; justify-content: space-between;
+    padding: 0 0 9px; border-bottom: 2px solid var(--ink);
+    font-size: 11px; font-weight: 600; color: var(--ink-2);
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  #list { border-top: 1px solid var(--line); transition: opacity 180ms ease; }
+  #list.switching { opacity: .35; }
+  .note-row {
+    position: relative; display: grid; grid-template-columns: 46px 1fr;
+    gap: 12px; align-items: start; width: 100%; text-align: left;
+    padding: 14px 12px 14px 0;
+    background: none; border: none; border-bottom: 1px solid var(--line);
+    border-left: 3px solid transparent; color: inherit; cursor: pointer;
+    transition: background 160ms ease, border-color 160ms ease;
+  }
+  .note-row:hover { background: var(--blue-wash); }
+  .note-row.active { border-left-color: var(--blue); background: var(--blue-wash); }
+  .stars-txt { font-size: 11px; font-weight: 700; color: var(--blue); letter-spacing: -.06em; padding-top: 2px; }
+  .stars-txt .off { color: var(--line); }
+  .note-title { font-size: 14px; font-weight: 600; line-height: 1.5; word-break: break-word; }
+  .note-hot .note-title { color: var(--blue); }
+  .note-meta { font-size: 11px; color: var(--ink-3); margin-top: 4px; }
+  .empty { text-align: center; color: var(--ink-3); padding: 48px 0; font-size: 13px; }
   #more {
-    display: block; width: 100%; margin-top: 14px; padding: 10px;
-    background: var(--card); border: 1px solid var(--border); border-radius: 9px;
-    color: var(--accent);
+    display: block; width: 100%; margin-top: 18px; padding: 12px 0;
+    background: none; border: 1px solid var(--ink); border-radius: 2px;
+    color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer;
   }
+  #more:hover { background: var(--ink); color: #fff; }
   #more[hidden] { display: none; }
-  @media (max-width: 560px) {
-    .stats { grid-template-columns: 1fr; }
-    .stat { padding: 10px 14px; }
-    .stat .num { font-size: 20px; }
-    select, input[type="text"] { min-width: 0; width: 100%; }
-    .llm-row { grid-template-columns: 1fr 56px; }
-    .llm-time { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+
+  /* 详情面板 */
+  .detail {
+    position: sticky; top: 0;
+    border-left: 1px solid var(--line);
+    padding-left: 36px; min-height: 440px;
+  }
+  #detail-body[hidden] { display: none; }
+  .detail-enter { animation: detail-in 320ms cubic-bezier(.2,.7,.2,1) both; }
+  @keyframes detail-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .d-kind { font-size: 10px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .1em; }
+  .d-title { font-size: 24px; font-weight: 800; line-height: 1.35; letter-spacing: -.03em; margin: 12px 0 20px; }
+  .d-badges { display: flex; gap: 8px; align-items: center; margin-bottom: 24px; }
+  .d-stars { font-size: 15px; font-weight: 700; color: var(--blue); letter-spacing: -.04em; }
+  .d-stars .off { color: var(--line); }
+  .d-travel { font-size: 11px; font-weight: 700; background: var(--ink); color: #fff; padding: 3px 8px; }
+  .d-ad { font-size: 11px; font-weight: 700; color: var(--red); border: 1px solid var(--red); padding: 2px 8px; }
+  .d-meta { display: grid; grid-template-columns: 60px 1fr; gap: 8px 16px; font-size: 12px; padding: 16px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); }
+  .d-meta dt { color: var(--ink-3); font-weight: 600; }
+  .d-meta dd { margin: 0; font-weight: 600; }
+  .d-context {
+    margin: 24px 0 0; white-space: pre-wrap;
+    font-size: 14px; line-height: 1.9; color: var(--ink);
+  }
+  .d-context.empty { color: var(--ink-3); font-size: 12px; }
+  .d-link {
+    display: inline-block; margin-top: 28px; padding: 9px 16px;
+    background: var(--blue); color: #fff; text-decoration: none;
+    font-size: 12px; font-weight: 700;
+  }
+  .d-link:hover { background: var(--ink); }
+
+  /* LLM 折叠 */
+  .llm-panel { margin-top: 64px; border-top: 3px solid var(--ink); }
+  .llm-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 0; cursor: pointer;
+    font-size: 13px; font-weight: 700;
+  }
+  .llm-head:hover { color: var(--blue); }
+  .llm-tag { font-size: 10px; font-weight: 800; color: #fff; background: var(--blue); padding: 2px 7px; }
+  #llm-total { margin-left: auto; color: var(--ink-3); font-weight: 400; font-size: 11px; }
+  #llm-arrow { color: var(--ink-3); font-size: 10px; transition: transform 200ms ease; }
+  .llm-head.open #llm-arrow { transform: rotate(180deg); }
+  .llm-body {
+    overflow: hidden; max-height: 0; opacity: 0;
+    transition: max-height 300ms ease, opacity 220ms ease;
+  }
+  .llm-body.open { max-height: 900px; opacity: 1; padding: 4px 0 0; border-top: 1px solid var(--line); }
+  .llm-row {
+    display: grid; grid-template-columns: 130px 1fr 48px;
+    gap: 14px; align-items: baseline;
+    padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 12px;
+  }
+  .llm-row:last-child { border-bottom: none; }
+  .llm-time { color: var(--ink-3); font-variant-numeric: tabular-nums; font-size: 11px; }
+  .llm-title { overflow-wrap: anywhere; }
+  .llm-verdict { text-align: right; font-weight: 700; color: var(--ink-2); }
+  .llm-verdict.yes { color: var(--red); }
+  .llm-verdict.no { color: var(--blue); }
+  .llm-verdict.error { color: var(--ink-3); }
+  .llm-pager { display: flex; gap: 16px; align-items: center; justify-content: center; margin-top: 18px; font-size: 11px; color: var(--ink-3); }
+  .llm-pager button {
+    background: none; border: 1px solid var(--line); border-radius: 2px;
+    color: var(--ink-2); padding: 5px 12px; cursor: pointer; font-size: 11px;
+  }
+  .llm-pager button:hover:not(:disabled) { border-color: var(--ink); color: var(--ink); }
+  .llm-pager button:disabled { opacity: .35; cursor: default; }
+
+  .detail-close { display: none; }
+  @media (max-width: 860px) {
+    .wrap { padding: 28px 20px 80px; }
+    .masthead { flex-direction: column; align-items: flex-start; gap: 18px; }
+    .brand-name { font-size: 28px; }
+    .readouts { gap: 20px; }
+    .readout { text-align: left; }
+    .readout b { font-size: 21px; }
+    .filters { gap: 8px 10px; }
+    .quick { margin-left: 0; }
+    .workspace { display: block; margin-top: 24px; }
+    .list-head { margin-bottom: 0; }
+    .detail {
+      position: fixed; inset: auto 0 0 0; z-index: 10;
+      max-height: 82vh; overflow-y: auto;
+      background: var(--paper);
+      border-top: 3px solid var(--ink); border-left: none;
+      padding: 28px 24px 40px;
+      transform: translateY(100%);
+      transition: transform 280ms cubic-bezier(.2,.7,.2,1);
+    }
+    .detail.open { transform: translateY(0); }
+    .detail-close {
+      display: block; position: absolute; top: 18px; right: 22px;
+      background: none; border: none; color: var(--ink-2);
+      font-size: 24px; cursor: pointer; line-height: 1;
+    }
+    .llm-row { grid-template-columns: 1fr 48px; }
+    .llm-time { grid-column: 1 / -1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>fare-radar 数据看板</h1>
-  <div class="stats">
-    <div class="stat"><div class="num" id="s-bloggers">-</div><div class="label">博主</div></div>
-    <div class="stat"><div class="num" id="s-total">-</div><div class="label">笔记总数</div></div>
-    <div class="stat"><div class="num" id="s-result">-</div><div class="label">当前结果</div></div>
+  <header class="masthead">
+    <div><span class="brand-name">fare radar</span><span class="brand-sub">机票笔记雷达</span></div>
+    <div class="readouts">
+      <div class="readout"><b id="s-bloggers">-</b><span>博主</span></div>
+      <div class="readout"><b id="s-total">-</b><span>收录</span></div>
+      <div class="readout"><b id="s-result">-</b><span>当前结果</span></div>
+    </div>
+  </header>
+
+  <section class="filters">
+    <select id="blogger" aria-label="博主"><option value="">全部博主</option></select>
+    <input type="date" id="start" aria-label="开始日期">
+    <span class="sep">—</span>
+    <input type="date" id="end" aria-label="结束日期">
+    <select id="origin" aria-label="出发地"><option value="">全部出发地</option></select>
+    <select id="dest" aria-label="目的地"><option value="">全部目的地</option></select>
+    <select id="travel" aria-label="出行时间"><option value="">全部出行时间</option></select>
+    <select id="sort" aria-label="排序">
+      <option value="time">发布时间</option><option value="smart">推荐排序</option>
+    </select>
+    <select id="star" aria-label="星级">
+      <option value="">全部星级</option><option value="5">5 星及以上</option>
+      <option value="4">4 星及以上</option><option value="3">3 星及以上</option>
+    </select>
+    <input type="text" id="q" placeholder="搜索标题…" aria-label="搜索标题">
+    <div class="quick" id="quick">
+      <button data-q="7">7 天</button><button data-q="30">30 天</button>
+      <button data-q="year">今年</button><button data-q="all">全部</button>
+    </div>
+  </section>
+
+  <div class="workspace">
+    <section>
+      <div class="list-head"><span id="count"></span><span>选择查看正文</span></div>
+      <div id="list"></div>
+      <button id="more" hidden>加载更多</button>
+    </section>
+
+    <aside class="detail" id="detail">
+      <button class="detail-close" id="detail-close" aria-label="关闭">×</button>
+      <div id="detail-empty" class="empty" style="padding:80px 0">从左侧选一条笔记，这里显示正文</div>
+      <div id="detail-body" hidden></div>
+    </aside>
   </div>
-  <div class="filters">
-    <div class="row">
-      <select id="blogger"><option value="">全部博主</option></select>
-      <input type="date" id="start"> <span class="sep">~</span> <input type="date" id="end">
-      <button class="primary" id="apply">应用</button>
+
+  <section class="llm-panel">
+    <div class="llm-head" id="llm-head" role="button" tabindex="0" aria-expanded="false">
+      <span class="llm-tag">LLM</span><span>判断记录</span>
+      <span id="llm-total"></span><span id="llm-arrow" aria-hidden="true">▼</span>
     </div>
-    <div class="row">
-      <select id="origin"><option value="">全部出发地</option></select>
-      <select id="dest"><option value="">全部目的地</option></select>
-      <select id="travel"><option value="">全部出行时间</option></select>
-      <select id="sort">
-        <option value="time">发布时间</option>
-        <option value="smart">推荐排序</option>
-      </select>
-      <select id="star">
-        <option value="">全部星级</option>
-        <option value="5">5 星及以上</option>
-        <option value="4">4 星及以上</option>
-        <option value="3">3 星及以上</option>
-      </select>
-      <input type="text" id="q" placeholder="搜索标题…">
-      <button class="primary" id="apply2">应用</button>
-    </div>
-    <div class="row quick" id="quick">
-      <button data-q="7">近 7 天</button>
-      <button data-q="30">近 30 天</button>
-      <button data-q="year">今年</button>
-      <button data-q="all">全部</button>
-    </div>
-  </div>
-  <div class="llm-panel">
-    <div class="llm-head" id="llm-head">LLM 判断记录 <span id="llm-total"></span> <span id="llm-arrow">▼</span></div>
-    <div class="llm-body" id="llm-body" hidden>
+    <div class="llm-body" id="llm-body">
       <div id="llm-rows"></div>
       <div class="llm-pager">
-        <button id="llm-prev">上一页</button>
-        <span id="llm-page">1 / 1</span>
-        <button id="llm-next">下一页</button>
+        <button id="llm-prev">上一页</button><span id="llm-page">1 / 1</span><button id="llm-next">下一页</button>
       </div>
     </div>
-  </div>
-  <div class="count" id="count"></div>
-  <div id="list"></div>
-  <button id="more" hidden>加载更多</button>
+  </section>
 </div>
 <script>
 const state = { blogger: '', start: '', end: '', origin: '', dest: '', q: '', travel: '', sort: 'time', star: '' };
-let offset = 0;
-let total = 0;
-let llmOffset = 0;
-let llmPages = 1;
-let llmLoading = false;
+let offset = 0, total = 0;
+let llmOffset = 0, llmPages = 1, llmLoading = false;
 const llmSize = 20;
-
 const $ = (id) => document.getElementById(id);
+let currentNote = null;
+let contextCache = {};
 
 function fmtDate(iso) {
   if (!iso) return '时间未知';
@@ -169,29 +298,72 @@ function fmtDate(iso) {
   const v = (t) => parts.find((p) => p.type === t)?.value || '';
   return `${v('year')}-${v('month')}-${v('day')} ${v('hour')}:${v('minute')}`;
 }
-
 function esc(s) {
   const el = document.createElement('span');
   el.textContent = s == null ? '' : String(s);
   return el.innerHTML;
 }
 
-function render(note) {
-  const stars = note.star_level <= 1 ? '' : '★'.repeat(note.star_level) + '☆'.repeat(5 - note.star_level);
-  const el = document.createElement('div');
-  el.className = 'card';
+function renderRow(note) {
+  const stars = '★'.repeat(note.star_level) + '<span class="off">' + '☆'.repeat(5 - note.star_level) + '</span>';
+  const el = document.createElement('button');
+  el.className = 'note-row' + (note.star_level >= 4 ? ' note-hot' : '');
+  el.type = 'button';
   el.innerHTML =
-    `<div class="top"><span class="stars">${stars}</span>` +
-    `<span class="title">${esc(note.title)}</span></div>` +
-    `<div class="meta">${esc(note.blogger_name)} · ${esc(fmtDate(note.published_at))}` +
-    (note.travel_label ? ` · 出行 ${esc(note.travel_label)}` : '') +
-    (note.ad_verdict ? `<span class="ad-badge">已过滤：广告</span>` : '') +
-    `<a href="/go/${encodeURIComponent(note.note_id)}">查看笔记 →</a></div>`;
+    `<span class="stars-txt">${stars}</span>` +
+    `<span><span class="note-title">${esc(note.title)}</span>` +
+    `<span class="note-meta" style="display:block">${esc(note.blogger_name)} · ${esc(fmtDate(note.published_at))}</span></span>`;
+  el.addEventListener('click', () => selectNote(note, el));
   return el;
 }
 
-const API_MAX_LIMIT = 200;
+async function selectNote(note, el) {
+  document.querySelectorAll('.note-row.active').forEach((r) => r.classList.remove('active'));
+  el.classList.add('active');
+  currentNote = note;
+  $('detail').classList.add('open');
+  $('detail-empty').hidden = true;
+  const body = $('detail-body');
+  body.hidden = false;
 
+  if (!(note.note_id in contextCache)) {
+    try {
+      const r = await fetch('/api/note/' + encodeURIComponent(note.note_id));
+      contextCache[note.note_id] = r.ok ? (await r.json()).context : '';
+    } catch (e) {
+      contextCache[note.note_id] = '';
+    }
+    if (currentNote !== note) return;
+  }
+
+  const ctx = contextCache[note.note_id] || '';
+  const stars = '★'.repeat(note.star_level) + '<span class="off">' + '☆'.repeat(5 - note.star_level) + '</span>';
+  body.classList.remove('detail-enter');
+  void body.offsetWidth;
+  body.innerHTML =
+    `<div class="d-kind">笔记详情</div>` +
+    `<h2 class="d-title">${esc(note.title)}</h2>` +
+    `<div class="d-badges"><span class="d-stars">${stars}</span>` +
+      (note.travel_label ? `<span class="d-travel">${esc(note.travel_label)}</span>` : '') +
+      (note.ad_verdict ? `<span class="d-ad">广告 · 已过滤</span>` : '') + `</div>` +
+    `<dl class="d-meta">` +
+      `<dt>博主</dt><dd>${esc(note.blogger_name)}</dd>` +
+      `<dt>发布</dt><dd>${esc(fmtDate(note.published_at))}</dd>` +
+    `</dl>` +
+    (ctx ? `<div class="d-context">${esc(ctx)}</div>` : `<div class="d-context empty">这条笔记没有抓到正文</div>`) +
+    `<a class="d-link" href="/go/${encodeURIComponent(note.note_id)}">打开小红书原文</a>`;
+  body.classList.add('detail-enter');
+}
+
+function clearDetail() {
+  currentNote = null;
+  $('detail').classList.remove('open');
+  $('detail-empty').hidden = false;
+  $('detail-body').hidden = true;
+  document.querySelectorAll('.note-row.active').forEach((r) => r.classList.remove('active'));
+}
+
+const API_MAX_LIMIT = 200;
 function notesParams(limit, start) {
   const params = new URLSearchParams({ limit, offset: start });
   if (state.blogger) params.set('blogger_id', state.blogger);
@@ -205,66 +377,56 @@ function notesParams(limit, start) {
   params.set('sort', state.sort);
   return params;
 }
-
 async function fetchNotes(append, limit) {
   const want = limit || (append ? 50 : Math.max(50, offset));
   const start = append ? offset : 0;
   const notes = [];
-  let total = 0;
+  let t = 0;
   while (notes.length < want) {
     const size = Math.min(API_MAX_LIMIT, want - notes.length);
     const r = await fetch('/api/notes?' + notesParams(size, start + notes.length));
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
-    total = data.total;
+    t = data.total;
     notes.push(...data.notes);
-    if (data.notes.length < size) break;  // 已到结果末尾
+    if (data.notes.length < size) break;
   }
-  return { total, notes };
+  return { total: t, notes };
 }
-
 async function refresh(keepLoaded) {
   const scroll = window.scrollY;
   try {
     const data = await fetchNotes(false, keepLoaded ? Math.max(50, offset) : 50);
     total = data.total;
     $('list').innerHTML = '';
-    data.notes.forEach((n) => $('list').appendChild(render(n)));
+    data.notes.forEach((n) => $('list').appendChild(renderRow(n)));
     offset = data.notes.length;
     $('count').textContent = `共 ${total} 条` + (total ? `，已显示 ${offset}` : '');
     if (!total) $('list').innerHTML = '<div class="empty">没有匹配的笔记</div>';
     $('more').hidden = offset >= total;
     $('s-result').textContent = total;
+    clearDetail();
     if (keepLoaded) window.scrollTo(0, scroll);
-  } catch (e) {
-    $('count').textContent = '加载失败：' + e.message;
-  }
+  } catch (e) { $('count').textContent = '加载失败：' + e.message; }
 }
-
 async function apply() {
-  state.blogger = $('blogger').value;
-  state.start = $('start').value;
-  state.end = $('end').value;
-  state.origin = $('origin').value;
-  state.dest = $('dest').value;
-  state.q = $('q').value.trim();
-  state.travel = $('travel').value;
-  state.star = $('star').value;
-  state.sort = $('sort').value;
+  state.blogger = $('blogger').value; state.start = $('start').value; state.end = $('end').value;
+  state.origin = $('origin').value; state.dest = $('dest').value; state.q = $('q').value.trim();
+  state.travel = $('travel').value; state.star = $('star').value; state.sort = $('sort').value;
   offset = 0;
+  const list = $('list');
+  list.classList.add('switching');
   await refresh();
+  list.classList.remove('switching');
 }
-
 async function loadMore() {
   try {
     const data = await fetchNotes(true);
-    data.notes.forEach((n) => $('list').appendChild(render(n)));
+    data.notes.forEach((n) => $('list').appendChild(renderRow(n)));
     offset += data.notes.length;
     $('count').textContent = `共 ${total} 条，已显示 ${offset}`;
     $('more').hidden = offset >= total;
-  } catch (e) {
-    $('count').textContent = '加载失败：' + e.message;
-  }
+  } catch (e) { $('count').textContent = '加载失败：' + e.message; }
 }
 
 async function loadLlmCalls() {
@@ -275,16 +437,13 @@ async function loadLlmCalls() {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     llmPages = Math.max(1, Math.ceil(data.total / llmSize));
-    // 越界保护：数据变少时把 offset 收回最后一页
     if (llmOffset >= data.total && llmOffset > 0) {
       llmOffset = (llmPages - 1) * llmSize;
       return loadLlmCalls();
     }
-    $('llm-total').textContent = `（共 ${data.total} 次）`;
+    $('llm-total').textContent = `共 ${data.total} 次`;
     $('llm-rows').innerHTML = '';
-    if (!data.calls.length) {
-      $('llm-rows').innerHTML = '<div class="empty" style="padding:20px 0">暂无记录</div>';
-    }
+    if (!data.calls.length) $('llm-rows').innerHTML = '<div class="empty" style="padding:20px 0">暂无记录</div>';
     data.calls.forEach((c) => {
       const el = document.createElement('div');
       el.className = 'llm-row';
@@ -300,9 +459,7 @@ async function loadLlmCalls() {
     $('llm-page').textContent = `${cur} / ${llmPages}`;
     $('llm-prev').disabled = cur <= 1;
     $('llm-next').disabled = cur >= llmPages;
-  } finally {
-    llmLoading = false;
-  }
+  } finally { llmLoading = false; }
 }
 
 async function loadBloggers() {
@@ -310,31 +467,25 @@ async function loadBloggers() {
   const rows = await r.json();
   rows.forEach((b) => {
     const opt = document.createElement('option');
-    opt.value = b.user_id;
-    opt.textContent = `${b.name} (${b.note_count})`;
+    opt.value = b.user_id; opt.textContent = `${b.name} (${b.note_count})`;
     $('blogger').appendChild(opt);
   });
   $('s-bloggers').textContent = rows.length;
   $('s-total').textContent = rows.reduce((s, b) => s + b.note_count, 0);
 }
-
 async function loadRoutes() {
   const r = await fetch('/api/routes');
   if (!r.ok) throw new Error('HTTP ' + r.status);
   const data = await r.json();
-  if (!Array.isArray(data.origins) || !Array.isArray(data.dests)) {
-    throw new Error('invalid routes response');
-  }
+  if (!Array.isArray(data.origins) || !Array.isArray(data.dests)) throw new Error('invalid routes response');
   for (const [id, items] of [['origin', data.origins], ['dest', data.dests]]) {
     items.forEach((item) => {
       const opt = document.createElement('option');
-      opt.value = item.word;
-      opt.textContent = `${item.word} (${item.count})`;
+      opt.value = item.word; opt.textContent = `${item.word} (${item.count})`;
       $(id).appendChild(opt);
     });
   }
 }
-
 async function loadTravelDates() {
   const r = await fetch('/api/travel-dates');
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -342,51 +493,52 @@ async function loadTravelDates() {
   if (!Array.isArray(rows)) throw new Error('invalid travel response');
   rows.forEach((item) => {
     const opt = document.createElement('option');
-    opt.value = item.value;
-    opt.textContent = `${item.label} (${item.count})`;
+    opt.value = item.value; opt.textContent = `${item.label} (${item.count})`;
     $('travel').appendChild(opt);
   });
 }
-
 function markQuick(key) {
-  document.querySelectorAll('#quick button').forEach((b) => {
-    b.classList.toggle('active', b.dataset.q === key);
-  });
+  document.querySelectorAll('#quick button').forEach((b) => b.classList.toggle('active', b.dataset.q === key));
 }
-
 async function load() {
   if (document.visibilityState === 'hidden') return;
   await refresh(true);
-  if (!$('llm-body').hidden) {
-    await loadLlmCalls().catch((e) => {
-      $('llm-rows').textContent = '加载失败：' + e.message;
-    });
+  if ($('llm-body').classList.contains('open')) {
+    await loadLlmCalls().catch((e) => { $('llm-rows').textContent = '加载失败：' + e.message; });
   }
 }
-
-$('llm-head').addEventListener('click', () => {
+function toggleLlm() {
   const body = $('llm-body');
-  body.hidden = !body.hidden;
-  $('llm-arrow').textContent = body.hidden ? '▼' : '▲';
-  if (!body.hidden) loadLlmCalls().catch((e) => {
-    $('llm-rows').textContent = '加载失败：' + e.message;
-  });
+  const open = !body.classList.contains('open');
+  body.classList.toggle('open', open);
+  $('llm-head').classList.toggle('open', open);
+  $('llm-head').setAttribute('aria-expanded', String(open));
+  if (open) loadLlmCalls().catch((e) => { $('llm-rows').textContent = '加载失败：' + e.message; });
+}
+
+$('llm-head').addEventListener('click', toggleLlm);
+$('llm-head').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleLlm(); }
 });
 $('llm-prev').addEventListener('click', () => {
   if (llmLoading || llmOffset <= 0) return;
-  llmOffset = Math.max(0, llmOffset - llmSize);
-  loadLlmCalls();
+  llmOffset = Math.max(0, llmOffset - llmSize); loadLlmCalls();
 });
 $('llm-next').addEventListener('click', () => {
   if (llmLoading || llmOffset >= (llmPages - 1) * llmSize) return;
-  llmOffset += llmSize;
-  loadLlmCalls();
+  llmOffset += llmSize; loadLlmCalls();
 });
-
-$('apply').addEventListener('click', () => { markQuick(''); apply(); });
-$('apply2').addEventListener('click', () => { markQuick(''); apply(); });
-$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { markQuick(''); apply(); } });
+$('detail-close').addEventListener('click', clearDetail);
 $('more').addEventListener('click', loadMore);
+
+const filterIds = ['blogger','start','end','origin','dest','travel','sort','star'];
+filterIds.forEach((id) => $(id).addEventListener('change', () => { markQuick(''); apply(); }));
+let qTimer = null;
+$('q').addEventListener('input', () => {
+  clearTimeout(qTimer);
+  qTimer = setTimeout(() => { markQuick(''); apply(); }, 350);
+});
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { clearTimeout(qTimer); markQuick(''); apply(); } });
 $('quick').addEventListener('click', (e) => {
   const btn = e.target.closest('button');
   if (!btn) return;
@@ -395,29 +547,15 @@ $('quick').addEventListener('click', (e) => {
     timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
   }).format(new Date());
   const today = new Date(todayStr + 'T00:00:00Z');
-  if (key === 'all') {
-    $('start').value = ''; $('end').value = '';
-  } else if (key === 'year') {
-    $('start').value = `${todayStr.slice(0, 4)}-01-01`; $('end').value = '';
-  } else {
-    today.setUTCDate(today.getUTCDate() - Number(key));
-    $('start').value = today.toISOString().slice(0, 10);
-    $('end').value = '';
-  }
-  markQuick(key);
-  apply();
+  if (key === 'all') { $('start').value = ''; $('end').value = ''; }
+  else if (key === 'year') { $('start').value = `${todayStr.slice(0, 4)}-01-01`; $('end').value = ''; }
+  else { today.setUTCDate(today.getUTCDate() - Number(key)); $('start').value = today.toISOString().slice(0, 10); $('end').value = ''; }
+  markQuick(key); apply();
 });
 
-loadBloggers().then(load).catch((e) => {
-  $('count').textContent = '初始化失败：' + e.message;
-  load();
-});
-loadRoutes().catch((e) => {
-  $('count').textContent = '路线选项加载失败：' + e.message;
-});
-loadTravelDates().catch((e) => {
-  $('count').textContent = '出行时间选项加载失败：' + e.message;
-});
+loadBloggers().then(load).catch((e) => { $('count').textContent = '初始化失败：' + e.message; load(); });
+loadRoutes().catch((e) => { $('count').textContent = '路线选项加载失败：' + e.message; });
+loadTravelDates().catch((e) => { $('count').textContent = '出行时间选项加载失败：' + e.message; });
 setInterval(load, 30000);
 </script>
 </body>

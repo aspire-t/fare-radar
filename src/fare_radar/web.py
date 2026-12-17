@@ -270,6 +270,20 @@ def api_notes(
     return {"total": len(rows), "notes": notes}
 
 
+@app.get("/api/note/{note_id}")
+def api_note(note_id: str):
+    if not _ready():
+        raise HTTPException(status_code=503, detail="not configured")
+    for row in _load_rows():
+        if row["note_id"] == note_id:
+            return {
+                "note_id": note_id,
+                "title": row["title"],
+                "context": row.get("context") or "",
+            }
+    raise HTTPException(status_code=404, detail="note not found")
+
+
 @app.get("/healthz")
 def healthz():
     return {"ok": True}
