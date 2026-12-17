@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import re
 import time
 import urllib.parse
 from itertools import islice
@@ -15,6 +16,16 @@ from .travel_date import highlighted_label
 PostFn = Callable[[str, dict], None]
 
 BATCH_SIZE = 20
+CONTEXT_PREVIEW_CHARS = 200
+
+
+def _context_preview(context: str) -> str:
+    """清理正文并截断为一行灰字预览；转义放在截断之后。"""
+    clean = re.sub(r"#[^\s#]+#?", "", context or "")
+    clean = " ".join(clean.split())
+    if len(clean) > CONTEXT_PREVIEW_CHARS:
+        clean = clean[:CONTEXT_PREVIEW_CHARS] + "…"
+    return clean.replace("<", "&lt;").replace(">", "&gt;")
 
 
 def chunk_notes(notes: list[Note], size: int = BATCH_SIZE) -> list[list[Note]]:
@@ -82,16 +93,20 @@ class WebhookNotifier:
             for index, n in enumerate(notes):
                 if index:
                     elements.append({"tag": "hr"})
+                lines = [f"**{self._display_title(n)}**"]
+                preview = _context_preview(n.context)
+                if preview:
+                    lines.append(f"<font color='grey'>{preview}</font>")
+                lines.append(
+                    f"<font color='grey'>{_display_name(n, names)} · "
+                    f"[查看笔记]({n.url})</font>"
+                )
                 elements.append(
                     {
                         "tag": "div",
                         "text": {
                             "tag": "lark_md",
-                            "content": (
-                                f"**{self._display_title(n)}**\n"
-                                f"<font color='grey'>{_display_name(n, names)} · "
-                                f"[查看笔记]({n.url})</font>"
-                            ),
+                            "content": "\n".join(lines),
                         },
                     }
                 )

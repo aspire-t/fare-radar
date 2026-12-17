@@ -1,4 +1,5 @@
 import re
+from dataclasses import replace
 
 from fare_radar.cli import make_post
 from fare_radar.models import Note
@@ -7,6 +8,17 @@ from fare_radar.notifier import WebhookNotifier, build_cards
 
 def _note(blogger="博主A", title="杭州往返东京1k8", note_id="n1"):
     return Note(note_id, "uid", title, "tok")
+
+
+def _note_with_context(context, **kwargs):
+    return replace(_note(**kwargs), context=context)
+
+
+def _feishu_content(notes, **kwargs):
+    posted = []
+    n = WebhookNotifier("feishu", "https://h", None, lambda u, p: posted.append(p), **kwargs)
+    n.send_notes("t", notes, {"uid": "博主A"})
+    return posted[0]["card"]["elements"][0]["text"]["content"]
 
 
 def test_feishu_payload_is_interactive_card_with_named_link():
@@ -110,3 +122,51 @@ def test_multiple_holidays_each_marked():
     n.send_notes("t", [MAYDAY_NOTE, oct_note], {"u1": "博主"})
     text = str(posted[0])
     assert "🔥五一" in text and "🔥国庆" in text
+
+
+def test_feishu_context_below_title_before_blogger():
+    content = _feishu_content([_note_with_context("我在某程看到2600，分享给大家")])
+    assert content.index("杭州往返东京1k8") < content.index("我在某程看到2600") < content.index("博主A")
+
+
+def test_feishu_context_is_grey_text():
+    content = _feishu_content([_note_with_context("我在某程看到2600")])
+    assert re.search(r"<font color=['\"]grey['\"]>[^<]*我在某程看到2600", content)
+
+
+def test_feishu_no_context_keeps_original_card():
+    content = _feishu_content([_note()])
+    assert "杭州往返东京1k8" in content
+    assert "博主A" in content
+    assert content.count("<font") == 1
+
+
+def test_feishu_blank_context_keeps_original_card():
+    content = _feishu_content([_note_with_context("   \n  ")])
+    assert content.count("<font") == 1
+
+
+def test_feishu_context_truncated_to_200_chars():
+    content = _feishu_content([_note_with_context("飞" * 250)])
+    match = re.search(r"<font color=['\"]grey['\"]>(飞+…?)<", content)
+    assert match
+    assert len(match.group(1)) == 201
+    assert match.group(1).endswith("…")
+
+
+def test_feishu_context_cleans_tags_and_whitespace():
+    content = _feishu_content([_note_with_context("#机票[话题]#\n上海 <特价>  往返\n日本")])
+    assert "#" not in content
+    assert "上海 <特价>" not in content
+    assert "上海" in content and "日本" in content
+    assert "&lt;特价&gt;" in content
+    assert any("上海 &lt;特价&gt; 往返 日本" in line for line in content.split("\n"))
+
+
+def test_wecom_and_dingtalk_unchanged_with_context():
+    note = _note_with_context("正文不该出现在这里")
+    for platform, key, field in (("wecom", "markdown", "content"), ("dingtalk", "markdown", "text")):
+        posted = []
+        n = WebhookNotifier(platform, "https://h", None, lambda u, p: posted.append(p))
+        n.send_notes("t", [note], {"uid": "博主A"})
+        assert "正文不该出现在这里" not in posted[0][key][field]
