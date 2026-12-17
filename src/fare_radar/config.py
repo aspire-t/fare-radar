@@ -71,7 +71,7 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
 
     url = env.get("FR_WEBHOOK_URL", "").strip()
 
-    interval_raw = env.get("FR_INTERVAL_SECONDS", "3600")
+    interval_raw = env.get("FR_INTERVAL_SECONDS", "1800")
     try:
         interval = int(interval_raw)
     except ValueError:

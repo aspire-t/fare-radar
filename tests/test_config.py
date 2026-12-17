@@ -34,7 +34,7 @@ def test_loads_valid_settings(tmp_path):
     s = load_settings(tmp_path, env)
     assert s.bloggers[0].handle == "XIAOYANYA115"
     assert s.bloggers[0].user_id == "6123689e000000000100930d"
-    assert s.interval_seconds == 3600
+    assert s.interval_seconds == 1800
 
 
 def test_empty_webhook_url_allowed(tmp_path):
@@ -84,7 +84,7 @@ def test_pacing_settings_from_env(tmp_path):
     })
     assert s.low_tier_every == 4
     assert abs(s.jitter_ratio - 0.3) < 1e-9
-    assert s.interval_seconds == 3600
+    assert s.interval_seconds == 1800
 
 
 def test_pacing_settings_defaults(tmp_path):
