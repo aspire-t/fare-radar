@@ -13,6 +13,7 @@
     --ink-3: #9BA0A5;
     --blue: #1B3FD8;
     --blue-wash: #ECF0FF;
+    --star: #E8A317;
     --red: #D93A2B;
     --line: #E2E1DC;
   }
@@ -100,7 +101,7 @@
   }
   .note-row:hover { background: var(--blue-wash); }
   .note-row.active { border-left-color: var(--blue); background: var(--blue-wash); }
-  .stars-txt { font-size: 11px; font-weight: 700; color: var(--blue); letter-spacing: -.06em; padding-top: 2px; }
+  .stars-txt { font-size: 11px; font-weight: 700; color: var(--star); letter-spacing: -.06em; padding-top: 2px; }
   .stars-txt .off { color: var(--line); }
   .note-title { font-size: 14px; font-weight: 600; line-height: 1.5; word-break: break-word; }
   .note-hot .note-title { color: var(--blue); }
@@ -129,7 +130,7 @@
   .d-kind { font-size: 10px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .1em; }
   .d-title { font-size: 24px; font-weight: 800; line-height: 1.35; letter-spacing: -.03em; margin: 12px 0 20px; }
   .d-badges { display: flex; gap: 8px; align-items: center; margin-bottom: 24px; }
-  .d-stars { font-size: 15px; font-weight: 700; color: var(--blue); letter-spacing: -.04em; }
+  .d-stars { font-size: 15px; font-weight: 700; color: var(--star); letter-spacing: -.04em; }
   .d-stars .off { color: var(--line); }
   .d-travel { font-size: 11px; font-weight: 700; background: var(--ink); color: #fff; padding: 3px 8px; }
   .d-ad { font-size: 11px; font-weight: 700; color: var(--red); border: 1px solid var(--red); padding: 2px 8px; }
@@ -142,11 +143,12 @@
   }
   .d-context.empty { color: var(--ink-3); font-size: 12px; }
   .d-link {
-    display: inline-block; margin-top: 28px; padding: 9px 16px;
-    background: var(--blue); color: #fff; text-decoration: none;
+    display: inline-block; margin-top: 28px; padding: 8px 15px;
+    border: 1px solid var(--ink); color: var(--ink); text-decoration: none;
     font-size: 12px; font-weight: 700;
+    transition: background 160ms ease, color 160ms ease;
   }
-  .d-link:hover { background: var(--ink); }
+  .d-link:hover { background: var(--ink); color: #fff; }
 
   /* LLM 折叠 */
   .llm-panel { margin-top: 64px; border-top: 3px solid var(--ink); }
