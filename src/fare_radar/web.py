@@ -264,6 +264,7 @@ def api_notes(
             "star_level": row["_star"],
             "travel_label": row["_travel"].label if row["_travel"] else None,
             "ad_verdict": ad_verdicts.get(row["note_id"]),
+            "has_context": bool(row.get("context")),
         }
         for row in page
     ]

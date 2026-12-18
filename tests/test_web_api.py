@@ -444,3 +444,17 @@ def test_note_context_endpoint(populated_db):
 def test_note_context_endpoint_missing(populated_db):
     r = populated_db.get("/api/note/does-not-exist")
     assert r.status_code == 404
+
+
+def test_notes_have_has_context_flag(populated_db):
+    import sqlite3
+    c = sqlite3.connect(str(app.state.db_path))
+    c.execute("UPDATE notes SET context=? WHERE note_id=?", ("有正文", "609a42f4000000000100956b"))
+    c.execute("INSERT INTO notes VALUES (?,?,?,?,?,?)",
+              ("60a000000000000000000000", "6123689e000000000100930d", "无正文笔记", "t", "2026-12-16", ""))
+    c.commit()
+    c.close()
+    notes = populated_db.get("/api/notes").json()["notes"]
+    by_id = {n["note_id"]: n for n in notes}
+    assert by_id["609a42f4000000000100956b"]["has_context"] is True
+    assert by_id["60a000000000000000000000"]["has_context"] is False

@@ -11,7 +11,7 @@
     --ink: #14181B;
     --ink-2: #5A6168;
     --ink-3: #9BA0A5;
-    --blue: #1B3FD8;
+    --blue: #5B82D1;
     --blue-wash: #ECF0FF;
     --star: #E8A317;
     --red: #D93A2B;
@@ -106,6 +106,10 @@
   .note-title { font-size: 14px; font-weight: 600; line-height: 1.5; word-break: break-word; }
   .note-hot .note-title { color: var(--blue); }
   .note-meta { font-size: 11px; color: var(--ink-3); margin-top: 4px; }
+  .row-tag { font-size: 10px; font-weight: 700; margin-left: 8px; padding: 1px 5px; border: 1px solid; }
+  .row-tag.ctx { color: var(--blue); border-color: var(--blue); }
+  .row-tag.noctx { color: var(--ink-3); border-color: var(--line); }
+  .row-tag.ad { color: var(--red); border-color: var(--red); }
   .empty { text-align: center; color: var(--ink-3); padding: 48px 0; font-size: 13px; }
   #more {
     display: block; width: 100%; margin-top: 18px; padding: 12px 0;
@@ -143,12 +147,13 @@
   }
   .d-context.empty { color: var(--ink-3); font-size: 12px; }
   .d-link {
-    display: inline-block; margin-top: 28px; padding: 8px 15px;
-    border: 1px solid var(--ink); color: var(--ink); text-decoration: none;
+    display: inline-block; margin-top: 28px; padding-bottom: 2px;
+    border-bottom: 1px solid var(--blue);
+    color: var(--blue); text-decoration: none;
     font-size: 12px; font-weight: 700;
-    transition: background 160ms ease, color 160ms ease;
+    transition: color 160ms ease, border-color 160ms ease;
   }
-  .d-link:hover { background: var(--ink); color: #fff; }
+  .d-link:hover { color: var(--ink); border-bottom-color: var(--ink); }
 
   /* LLM 折叠 */
   .llm-panel { margin-top: 64px; border-top: 3px solid var(--ink); }
@@ -311,10 +316,15 @@ function renderRow(note) {
   const el = document.createElement('button');
   el.className = 'note-row' + (note.star_level >= 4 ? ' note-hot' : '');
   el.type = 'button';
+  const ctxTag = note.has_context
+    ? `<span class="row-tag ctx">有正文</span>`
+    : `<span class="row-tag noctx">无正文</span>`;
+  const adTag = note.ad_verdict ? `<span class="row-tag ad">广告</span>` : '';
   el.innerHTML =
     `<span class="stars-txt">${stars}</span>` +
     `<span><span class="note-title">${esc(note.title)}</span>` +
-    `<span class="note-meta" style="display:block">${esc(note.blogger_name)} · ${esc(fmtDate(note.published_at))}</span></span>`;
+    `<span class="note-meta" style="display:block">${esc(note.blogger_name)} · ${esc(fmtDate(note.published_at))}` +
+    `${ctxTag}${adTag}</span></span>`;
   el.addEventListener('click', () => selectNote(note, el));
   return el;
 }
