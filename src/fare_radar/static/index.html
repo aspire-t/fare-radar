@@ -363,7 +363,7 @@ async function selectNote(note, el) {
       `<dt>发布</dt><dd>${esc(fmtDate(note.published_at))}</dd>` +
     `</dl>` +
     (ctx ? `<div class="d-context">${esc(ctx)}</div>` : `<div class="d-context empty">这条笔记没有抓到正文</div>`) +
-    `<a class="d-link" href="/go/${encodeURIComponent(note.note_id)}">打开小红书原文</a>`;
+    `<a class="d-link" href="/go/${encodeURIComponent(note.note_id)}" target="_blank" rel="noopener noreferrer">打开小红书原文</a>`;
   body.classList.add('detail-enter');
 }
 
