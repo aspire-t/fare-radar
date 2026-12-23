@@ -114,3 +114,17 @@ def test_highlight_travel_empty_by_default(tmp_path):
     _bloggers_yaml(tmp_path)
     assert load_settings(tmp_path, {}).highlight_travel == ()
     assert load_settings(tmp_path, {"FR_HIGHLIGHT_TRAVEL": "  ,  "}).highlight_travel == ()
+
+
+def test_disabled_blogger_not_monitored(tmp_path):
+    (tmp_path / "bloggers.yaml").write_text(
+        "bloggers:\n"
+        "  - handle: A\n    user_id: '6123689e000000000100930d'\n"
+        "    name: A\n    xsec_token: t\n"
+        "  - handle: B\n    user_id: '5ac18d7f11be100b0162af2a'\n"
+        "    name: B\n    xsec_token: t\n    enabled: false\n"
+    )
+    env = {"FR_WEBHOOK_PLATFORM": "wecom", "FR_WEBHOOK_URL": "https://example.com/hook"}
+    s = load_settings(tmp_path, env)
+    assert len(s.bloggers) == 1
+    assert s.bloggers[0].handle == "A"

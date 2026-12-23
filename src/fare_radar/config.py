@@ -52,6 +52,8 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
     entries = raw.get("bloggers") or []
     bloggers: list[Blogger] = []
     for i, item in enumerate(entries):
+        if item.get("enabled", True) is False:
+            continue
         handle = str(item.get("handle", "")).strip()
         user_id = str(item.get("user_id", "")).strip()
         name = str(item.get("name") or handle)
