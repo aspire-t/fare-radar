@@ -16,7 +16,13 @@ from .filter import HOLIDAY_KEYWORDS, has_region, match_scope
 from .models import TZ, Note, published_at_from_note_id
 from .notifier import build_cards
 from .pacing import Pacing, assign_tiers, should_skip
-from .source import LoginExpiredError, McpUnavailableError, NoteSource, TokenExpiredError
+from .source import (
+    LoginExpiredError,
+    McpTimeoutError,
+    McpUnavailableError,
+    NoteSource,
+    TokenExpiredError,
+)
 from .store import Store
 from .travel_date import highlighted_label
 
@@ -170,6 +176,15 @@ def _filter_ads(
     return checked, enriched
 
 
+def _mcp_failure_alert(notifier, pacing: Pacing | None, message: str) -> RunResult:
+    if pacing is not None:
+        pacing.backoff.record_global_failure()
+    if not getattr(notifier, "_mcp_unavailable_alerted", False):
+        notifier._mcp_unavailable_alerted = True
+        notifier.send("机票助手 采集失败", [message])
+    return RunResult(0, True)
+
+
 def run_once(
     settings: Settings,
     source: NoteSource,
@@ -179,19 +194,22 @@ def run_once(
     llm_client=None,
     pacing: Pacing | None = None,
 ) -> RunResult:
-    try:
-        logged_in = source.check_login()
-    except McpUnavailableError as exc:
-        # MCP 网络/超时：按失败轮处理，触发全局退避，但不误报登录失效
-        log.warning("MCP unavailable during login check: %s", exc)
-        if pacing is not None:
-            pacing.backoff.record_global_failure()
-        if not getattr(notifier, "_mcp_unavailable_alerted", False):
-            notifier._mcp_unavailable_alerted = True
-            notifier.send("机票助手 采集失败", ["MCP 服务不可达，请检查"])
-        return RunResult(0, True)
-    except LoginExpiredError:
-        return _login_alert(notifier)
+    for attempt in range(2):
+        try:
+            logged_in = source.check_login()
+            break
+        except McpTimeoutError as exc:
+            if attempt == 0:
+                log.warning("MCP login check timed out, retrying once: %s", exc)
+                continue
+            log.warning("MCP login check timed out after retry: %s", exc)
+            return _mcp_failure_alert(notifier, pacing, "MCP 响应超时，请检查")
+        except McpUnavailableError as exc:
+            # MCP 网络异常：按失败轮处理，触发全局退避，但不误报登录失效
+            log.warning("MCP unavailable during login check: %s", exc)
+            return _mcp_failure_alert(notifier, pacing, "MCP 服务不可达，请检查")
+        except LoginExpiredError:
+            return _login_alert(notifier)
     if not logged_in:
         return _login_alert(notifier)
     notifier._login_alerted = False

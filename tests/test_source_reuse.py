@@ -99,6 +99,39 @@ def test_failed_session_context_closed():
     assert counter["opened"] == counter["closed"], counter
 
 
+def test_contexts_exit_in_the_task_they_were_entered_in():
+    tasks = {}
+
+    class TaskCtx:
+        async def __aenter__(self):
+            tasks["streams_enter"] = asyncio.current_task()
+            return (object(), object())
+
+        async def __aexit__(self, *a):
+            tasks["streams_exit"] = asyncio.current_task()
+
+    class TaskSession(_FakeSession):
+        async def __aenter__(self):
+            tasks["session_enter"] = asyncio.current_task()
+            return self
+
+        async def __aexit__(self, *a):
+            tasks["session_exit"] = asyncio.current_task()
+
+        async def call_tool(self, name, arguments):
+            raise RuntimeError("connection lost")
+
+    with patch("fare_radar.source.streamable_http_client", lambda _e: TaskCtx()), \
+         patch("fare_radar.source.ClientSession", lambda r, w: TaskSession()):
+        caller = make_mcp_caller("http://fake/mcp")
+        try:
+            caller.call("t1", {})
+        except RuntimeError:
+            pass
+    assert tasks["streams_exit"] is tasks["streams_enter"], tasks
+    assert tasks["session_exit"] is tasks["session_enter"], tasks
+
+
 def test_business_error_does_not_rebuild_session():
     counter = {"opened": 0, "closed": 0}
 

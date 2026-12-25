@@ -25,7 +25,11 @@ class TokenExpiredError(RuntimeError):
 
 
 class McpUnavailableError(RuntimeError):
-    """MCP 服务不可达（网络/超时等非登录问题）。"""
+    """MCP 服务不可达（网络等非登录问题）。"""
+
+
+class McpTimeoutError(McpUnavailableError):
+    """MCP 请求超时（客户端等待超时或服务端 deadline exceeded）。"""
 
 
 def _classify_error(message: str) -> RuntimeError | None:
@@ -34,6 +38,8 @@ def _classify_error(message: str) -> RuntimeError | None:
         return LoginExpiredError(message)
     if any(word in lowered for word in ("token", "xsec")):
         return TokenExpiredError(message)
+    if any(word in lowered for word in ("timeout", "timed out", "deadline exceeded")):
+        return McpTimeoutError(message)
     return None
 
 
@@ -58,10 +64,10 @@ class McpNoteSource:
     def check_login(self) -> bool:
         try:
             result = self.caller.call("check_login_status", {})
-        except (LoginExpiredError, TokenExpiredError):
+        except (LoginExpiredError, TokenExpiredError, McpTimeoutError):
             raise
         except Exception as exc:
-            raise McpUnavailableError(str(exc)) from exc
+            raise McpUnavailableError(str(exc) or type(exc).__name__) from exc
         if isinstance(result, dict):
             for key in ("logged_in", "is_logged_in", "success"):
                 if key in result:
@@ -178,23 +184,20 @@ def make_mcp_caller(endpoint: str) -> ToolCaller:
 
     session_holder: dict[str, Any] = {}
     session_lock = threading.Lock()
-    timeout = float(os.getenv("FR_MCP_TIMEOUT", "15"))
+    timeout = float(os.getenv("FR_MCP_TIMEOUT", "35"))
 
     def close_session() -> None:
-        ctx = session_holder.pop("ctx", None)
+        state = session_holder.pop("state", None)
         session_holder.pop("session", None)
-        if ctx is None:
+        if state is None:
             return
-
-        async def cleanup() -> None:
-            session_ctx, streams_ctx = ctx
-            try:
-                await session_ctx.__aexit__(None, None, None)
-            finally:
-                await streams_ctx.__aexit__(None, None, None)
-
+        stop = state.get("stop")
+        future = state.get("future")
+        if stop is not None:
+            loop.call_soon_threadsafe(stop.set)
+        if future is None:
+            return
         try:
-            future = asyncio.run_coroutine_threadsafe(cleanup(), loop)
             future.result(timeout=timeout)
         except Exception as exc:
             log.warning("MCP session cleanup failed: %s", exc)
@@ -205,28 +208,40 @@ def make_mcp_caller(endpoint: str) -> ToolCaller:
             if session is not None:
                 return session
 
-            async def create() -> Any:
-                streams_ctx = streamable_http_client(endpoint)
-                streams = await streams_ctx.__aenter__()
-                read, write = _streams(streams)
-                session_ctx = ClientSession(read, write)
-                session = await session_ctx.__aenter__()
-                try:
-                    await session.initialize()
-                except Exception:
-                    await session_ctx.__aexit__(None, None, None)
-                    await streams_ctx.__aexit__(None, None, None)
-                    raise
-                session_holder["ctx"] = (session_ctx, streams_ctx)
-                return session
+            holder: dict[str, Any] = {"ready": threading.Event()}
 
-            try:
-                future = asyncio.run_coroutine_threadsafe(create(), loop)
-                session_holder["session"] = future.result(timeout=timeout)
-            except Exception:
-                close_session()
-                raise
-            return session_holder["session"]
+            async def runner() -> None:
+                try:
+                    async with streamable_http_client(endpoint) as streams:
+                        read, write = _streams(streams)
+                        async with ClientSession(read, write) as session:
+                            await session.initialize()
+                            if holder.get("cancelled"):
+                                return
+                            stop = asyncio.Event()
+                            holder["stop"] = stop
+                            holder["session"] = session
+                            holder["ready"].set()
+                            await stop.wait()
+                except Exception as exc:
+                    holder["error"] = exc
+                finally:
+                    holder["ready"].set()
+
+            future = asyncio.run_coroutine_threadsafe(runner(), loop)
+            if not holder["ready"].wait(timeout):
+                holder["cancelled"] = True
+                future.cancel()
+                raise McpTimeoutError(f"MCP 建连超时（{timeout:g}s）")
+            if "error" in holder:
+                try:
+                    future.result(timeout=timeout)
+                except Exception:
+                    pass
+                raise holder["error"]
+            session_holder["session"] = holder["session"]
+            session_holder["state"] = {"stop": holder["stop"], "future": future}
+            return holder["session"]
 
     class _Caller:
         def call(self, name: str, arguments: dict[str, Any]) -> Any:
@@ -236,13 +251,23 @@ def make_mcp_caller(endpoint: str) -> ToolCaller:
                 response = await session.call_tool(name, arguments)
                 return _tool_result_to_python(response)
 
+            future = asyncio.run_coroutine_threadsafe(work(), loop)
             try:
-                future = asyncio.run_coroutine_threadsafe(work(), loop)
                 return future.result(timeout=timeout)
             except (LoginExpiredError, TokenExpiredError):
                 raise  # 业务信号，连接健康，不重建
+            except TimeoutError as exc:
+                future.cancel()
+                close_session()
+                raise McpTimeoutError(f"MCP 请求超时（{timeout:g}s）") from exc
             except Exception:
                 close_session()  # 网络层失败，关闭旧连接让下次重建
                 raise
+
+        def __del__(self) -> None:
+            try:
+                close_session()
+            except Exception:
+                pass
 
     return _Caller()

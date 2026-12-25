@@ -31,6 +31,58 @@ def test_tool_result_error_raises_token_expired():
     raise AssertionError("expected TokenExpiredError")
 
 
+def test_tool_result_error_raises_timeout():
+    from fare_radar.source import McpTimeoutError
+
+    try:
+        _tool_result_to_python(_ToolResult("context deadline exceeded", is_error=True))
+    except McpTimeoutError:
+        return
+    except Exception as exc:
+        raise AssertionError(f"expected McpTimeoutError, got {type(exc)}") from exc
+    raise AssertionError("expected McpTimeoutError")
+
+
+def test_caller_timeout_raises_timeout_error(monkeypatch):
+    import asyncio
+    from unittest.mock import patch
+
+    import pytest
+    from fare_radar.source import McpTimeoutError, make_mcp_caller
+
+    monkeypatch.setenv("FR_MCP_TIMEOUT", "0.2")
+    counter = {"opened": 0, "closed": 0}
+
+    class Ctx:
+        async def __aenter__(self):
+            counter["opened"] += 1
+            return (object(), object())
+
+        async def __aexit__(self, *a):
+            counter["closed"] += 1
+
+    class SlowSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            pass
+
+        async def initialize(self):
+            pass
+
+        async def call_tool(self, name, arguments):
+            await asyncio.sleep(0.6)
+
+    with patch("fare_radar.source.streamable_http_client", lambda _e: Ctx()), \
+         patch("fare_radar.source.ClientSession", lambda r, w: SlowSession()):
+        caller = make_mcp_caller("http://fake/mcp")
+        with pytest.raises(McpTimeoutError) as excinfo:
+            caller.call("slow", {})
+    assert "超时" in str(excinfo.value)
+    assert counter["opened"] == counter["closed"]
+
+
 def test_list_notes_detects_error_in_result():
     class FakeCaller:
         def call(self, name, arguments):
