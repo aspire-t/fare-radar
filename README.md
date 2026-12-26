@@ -135,13 +135,24 @@ bloggers:
 | `FR_HIGHLIGHT_TRAVEL` | 空 | 推送中突出指定出行时间，逗号分隔，如 `2027-五一,2027-国庆` |
 | `FR_LLM_ENDPOINT` | 空 | OpenAI 兼容接口地址；留空关闭广告过滤 |
 | `FR_LLM_API_KEY` | 空 | LLM API Key，只写本地 `.env`，不要提交 |
-| `FR_LLM_MODEL` | `cn:glm-5.3-flash` | 广告判断使用的模型 |
+| `FR_LLM_MODEL` | `cn:glm-5.3-flash` | 广告判断与帖子质量评分使用的模型 |
+| `FR_QUALITY_ENABLED` | `1` | 是否对新帖做质量评分（需要配置 `FR_LLM_ENDPOINT`） |
 
 webhook 地址获取方式：在企业微信 / 钉钉 / 飞书的群设置里添加「自定义机器人」，复制它给的 webhook URL。钉钉若选择加签，把密钥填到 `FR_WEBHOOK_SECRET`。
 
 `FR_HIGHLIGHT_TRAVEL` 格式为 `YYYY-节日`，命中的笔记在推送中排到最前，标题前加「🔥节日」标记；留空即关闭，不影响看板和入库。
 
 首次纳入监控的博主只建立基线，不推送历史笔记。状态存在 SQLite，重启后不会重复推送。webhook 发送失败时本轮不写库，下一轮重试。
+
+## 博主质量画像
+
+配置 `FR_LLM_ENDPOINT` 后，新帖入库时会按 4 个维度（信息完整、具体可信、实用价值、表达清晰）各打 1–5 分并缓存，用于生成「博主质量画像」：按近 90 天机票相关帖子做时间衰减加权，并向全局均值收缩；同时展示高分帖占比、广告率、非机票内容占比、发帖频率和建议标签（值得关注 / 观察 / 可以考虑取关）。质量分与现有星级（是否适合节假日从上海/江浙沪出发）分开计算。
+
+给历史帖子补评分（默认近 90 天，`--days 0` 表示全部）：
+
+```bash
+docker compose run --rm fare-radar python -m fare_radar --score-backfill --days 90
+```
 
 ## 数据看板
 

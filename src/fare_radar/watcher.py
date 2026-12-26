@@ -16,6 +16,7 @@ from .filter import HOLIDAY_KEYWORDS, has_region, match_scope
 from .models import TZ, Note, published_at_from_note_id
 from .notifier import build_cards
 from .pacing import Pacing, assign_tiers, should_skip
+from .quality import score_new_notes
 from .source import (
     LoginExpiredError,
     McpTimeoutError,
@@ -352,4 +353,9 @@ def run_once(
             return RunResult(0, False)
 
     store.commit_notes(enriched)
+    if settings.quality_enabled and settings.llm_endpoint:
+        try:
+            score_new_notes(enriched, source, settings, store, client=llm_client)
+        except Exception as exc:
+            log.warning("quality scoring failed: %s", exc)
     return RunResult(len(flight_notes), False)

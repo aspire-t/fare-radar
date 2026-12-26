@@ -15,6 +15,7 @@
     --blue-wash: #ECF0FF;
     --star: #E8A317;
     --red: #D93A2B;
+    --green: #2F7A4D;
     --line: #E2E1DC;
   }
   * { box-sizing: border-box; }
@@ -110,6 +111,24 @@
   .row-tag.ctx { color: var(--blue); border-color: var(--blue); }
   .row-tag.noctx { color: var(--ink-3); border-color: var(--line); }
   .row-tag.ad { color: var(--red); border-color: var(--red); }
+  .q-badge {
+    font-size: 10px; font-weight: 700; margin-left: 6px; padding: 1px 5px;
+    border: 1px solid var(--blue); color: var(--blue); white-space: nowrap;
+  }
+  .q-badge.low { color: var(--ink-2); border-color: var(--line); }
+  .dq-off { font-size: 10px; font-weight: 700; color: var(--ink-2); border: 1px solid var(--line); padding: 2px 7px; margin-left: 6px; }
+  .d-quality { margin-top: 24px; padding: 16px 0 4px; border-top: 2px solid var(--ink); }
+  .dq-head { display: flex; align-items: baseline; gap: 8px; }
+  .dq-kind { font-size: 10px; font-weight: 700; color: var(--blue); text-transform: uppercase; letter-spacing: .1em; }
+  .dq-score { font-size: 26px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  .dq-unit { font-size: 11px; color: var(--ink-3); }
+  .dq-dims { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; margin-top: 12px; }
+  .dq-dim { display: grid; grid-template-columns: 56px 1fr 26px; align-items: center; gap: 8px; font-size: 11px; color: var(--ink-2); }
+  .dq-bar { height: 4px; background: var(--line); position: relative; }
+  .dq-bar i { position: absolute; inset: 0 auto 0 0; background: var(--blue); width: var(--w, 0%); }
+  .dq-dim b { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .dq-reason { margin-top: 12px; font-size: 12px; font-weight: 600; }
+  .dq-evidence { margin-top: 6px; font-size: 11px; color: var(--ink-2); border-left: 2px solid var(--line); padding-left: 8px; }
   .empty { text-align: center; color: var(--ink-3); padding: 48px 0; font-size: 13px; }
   #more {
     display: block; width: 100%; margin-top: 18px; padding: 12px 0;
@@ -154,6 +173,47 @@
     transition: color 160ms ease, border-color 160ms ease;
   }
   .d-link:hover { color: var(--ink); border-bottom-color: var(--ink); }
+
+  /* 博主质量画像 */
+  .profiles-panel { margin-top: 64px; border-top: 3px solid var(--ink); }
+  .profiles-head {
+    display: flex; align-items: center; gap: 12px; padding: 14px 0;
+    cursor: pointer; user-select: none;
+  }
+  .profiles-head:hover .profiles-title { color: var(--blue); }
+  .profiles-title { font-size: 13px; font-weight: 700; }
+  .profiles-sub { font-size: 11px; color: var(--ink-3); }
+  #profile-count { margin-left: auto; color: var(--ink-3); font-size: 11px; }
+  #profile-arrow { color: var(--ink-3); font-size: 10px; transition: transform 200ms ease; }
+  .profiles-head.open #profile-arrow { transform: rotate(180deg); }
+  .profiles-body { overflow: hidden; max-height: 0; opacity: 0; transition: max-height 320ms ease, opacity 220ms ease; }
+  .profiles-body.open { max-height: 20000px; opacity: 1; padding: 6px 0 0; border-top: 1px solid var(--line); }
+  .profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 16px; }
+  .profile-card { border: 1px solid var(--line); background: #fff; padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .p-top { display: flex; align-items: center; gap: 10px; }
+  .p-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+  .sug { font-size: 10px; font-weight: 700; padding: 2px 7px; margin-left: auto; white-space: nowrap; border: 1px solid; }
+  .sug.good { color: var(--green); border-color: var(--green); }
+  .sug.bad { color: var(--red); border-color: var(--red); }
+  .sug.watch { color: var(--star); border-color: var(--star); }
+  .sug.none { color: var(--ink-3); border-color: var(--line); }
+  .p-main { display: flex; gap: 22px; align-items: flex-start; }
+  .p-score-wrap { min-width: 78px; }
+  .p-score { font-size: 34px; font-weight: 800; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .p-score-unit { display: block; font-size: 10px; color: var(--ink-3); margin-top: 4px; }
+  .p-dims { flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 14px; }
+  .p-dim { display: grid; grid-template-columns: 52px 1fr 22px; gap: 6px; align-items: center; font-size: 10px; color: var(--ink-2); }
+  .p-dim .dq-bar i { background: var(--ink-2); }
+  .p-meta { font-size: 11px; color: var(--ink-3); }
+  .p-reason { font-size: 12px; color: var(--ink-2); }
+  .p-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+  .p-last { font-size: 10px; color: var(--ink-3); }
+  .p-filter {
+    background: none; border: 1px solid var(--ink); border-radius: 2px;
+    color: var(--ink); padding: 4px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .p-filter:hover { background: var(--ink); color: #fff; }
+  .profile-empty { grid-column: 1 / -1; text-align: center; color: var(--ink-3); padding: 28px 0; font-size: 12px; }
 
   /* LLM 折叠 */
   .llm-panel { margin-top: 64px; border-top: 3px solid var(--ink); }
@@ -221,6 +281,8 @@
     }
     .llm-row { grid-template-columns: 1fr 48px; }
     .llm-time { grid-column: 1 / -1; }
+    .profile-grid { grid-template-columns: 1fr; }
+    .profiles-sub { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -274,6 +336,17 @@
     </aside>
   </div>
 
+  <section class="profiles-panel">
+    <div class="profiles-head open" id="profiles-head" role="button" tabindex="0" aria-expanded="true">
+      <span class="profiles-title">博主质量画像</span>
+      <span class="profiles-sub">近 90 天机票相关帖子 · 时间衰减 · 1–5 分</span>
+      <span id="profile-count"></span><span id="profile-arrow" aria-hidden="true">▼</span>
+    </div>
+    <div class="profiles-body open" id="profiles-body">
+      <div class="profile-grid" id="profile-grid"><div class="profile-empty">加载中…</div></div>
+    </div>
+  </section>
+
   <section class="llm-panel">
     <div class="llm-head" id="llm-head" role="button" tabindex="0" aria-expanded="false">
       <span class="llm-tag">LLM</span><span>判断记录</span>
@@ -320,11 +393,14 @@ function renderRow(note) {
     ? `<span class="row-tag ctx">有正文</span>`
     : `<span class="row-tag noctx">无正文</span>`;
   const adTag = note.ad_verdict ? `<span class="row-tag ad">广告</span>` : '';
+  const qTag = note.quality_score != null
+    ? `<span class="q-badge${note.quality_score < 3 ? ' low' : ''}">质 ${Number(note.quality_score).toFixed(1)}</span>`
+    : '';
   el.innerHTML =
     `<span class="stars-txt">${stars}</span>` +
     `<span><span class="note-title">${esc(note.title)}</span>` +
     `<span class="note-meta" style="display:block">${esc(note.blogger_name)} · ${esc(fmtDate(note.published_at))}` +
-    `${ctxTag}${adTag}</span></span>`;
+    `${qTag}${ctxTag}${adTag}</span></span>`;
   el.addEventListener('click', () => selectNote(note, el));
   return el;
 }
@@ -341,14 +417,32 @@ async function selectNote(note, el) {
   if (!(note.note_id in contextCache)) {
     try {
       const r = await fetch('/api/note/' + encodeURIComponent(note.note_id));
-      contextCache[note.note_id] = r.ok ? (await r.json()).context : '';
+      const data = r.ok ? await r.json() : {};
+      contextCache[note.note_id] = { context: data.context || '', quality: data.quality || null };
     } catch (e) {
-      contextCache[note.note_id] = '';
+      contextCache[note.note_id] = { context: '', quality: null };
     }
     if (currentNote !== note) return;
   }
 
-  const ctx = contextCache[note.note_id] || '';
+  const detail = contextCache[note.note_id] || {};
+  const ctx = detail.context || '';
+  const q = detail.quality;
+  const dimDefs = [['信息完整','completeness'],['具体可信','credibility'],['实用价值','usefulness'],['表达清晰','clarity']];
+  const qBlock = q ? (
+    `<div class="d-quality">` +
+      `<div class="dq-head"><span class="dq-kind">帖子质量</span>` +
+        `<span class="dq-score">${Number(q.overall).toFixed(1)}</span><span class="dq-unit">/ 5</span>` +
+        (!q.on_topic ? `<span class="dq-off">非机票内容</span>` : '') + `</div>` +
+      `<div class="dq-dims">` +
+        dimDefs.map(([label, key]) =>
+          `<div class="dq-dim"><span>${label}</span>` +
+          `<span class="dq-bar"><i style="--w:${q[key] / 5 * 100}%"></i></span><b>${q[key]}</b></div>`).join('') +
+      `</div>` +
+      (q.reason ? `<div class="dq-reason">${esc(q.reason)}</div>` : '') +
+      (q.evidence ? `<div class="dq-evidence">“${esc(q.evidence)}”</div>` : '') +
+    `</div>`
+  ) : '';
   const stars = '★'.repeat(note.star_level) + '<span class="off">' + '☆'.repeat(5 - note.star_level) + '</span>';
   body.classList.remove('detail-enter');
   void body.offsetWidth;
@@ -362,6 +456,7 @@ async function selectNote(note, el) {
       `<dt>博主</dt><dd>${esc(note.blogger_name)}</dd>` +
       `<dt>发布</dt><dd>${esc(fmtDate(note.published_at))}</dd>` +
     `</dl>` +
+    qBlock +
     (ctx ? `<div class="d-context">${esc(ctx)}</div>` : `<div class="d-context empty">这条笔记没有抓到正文</div>`) +
     `<a class="d-link" href="/go/${encodeURIComponent(note.note_id)}" target="_blank" rel="noopener noreferrer">打开小红书原文</a>`;
   body.classList.add('detail-enter');
@@ -441,6 +536,61 @@ async function loadMore() {
   } catch (e) { $('count').textContent = '加载失败：' + e.message; }
 }
 
+function pct(v) {
+  return v == null ? '—' : Math.round(v * 100) + '%';
+}
+function sugClass(label) {
+  if (label === '值得关注') return 'good';
+  if (label === '可以考虑取关') return 'bad';
+  if (label === '观察') return 'watch';
+  return 'none';
+}
+async function loadProfiles() {
+  const r = await fetch('/api/blogger-profiles');
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const rows = await r.json();
+  const grid = $('profile-grid');
+  grid.innerHTML = '';
+  $('profile-count').textContent = `共 ${rows.length} 位`;
+  if (!rows.length) {
+    grid.innerHTML = '<div class="profile-empty">暂无博主数据</div>';
+    return;
+  }
+  const dimDefs = [['信息完整','completeness'],['具体可信','credibility'],['实用价值','usefulness'],['表达清晰','clarity']];
+  rows.forEach((p) => {
+    const card = document.createElement('article');
+    card.className = 'profile-card';
+    const dims = p.dimension_avgs || {};
+    const hasScore = p.quality_score != null;
+    card.innerHTML =
+      `<div class="p-top"><span class="p-name">${esc(p.name)}</span>` +
+        `<span class="sug ${sugClass(p.suggestion)}">${esc(p.suggestion)}</span></div>` +
+      `<div class="p-main"><div class="p-score-wrap">` +
+        `<span class="p-score">${hasScore ? Number(p.quality_score).toFixed(2) : '—'}</span>` +
+        `<span class="p-score-unit">${p.raw_avg != null ? '均分 ' + Number(p.raw_avg).toFixed(2) : '质量分 / 5'}</span></div>` +
+        `<div class="p-dims">` + dimDefs.map(([label, key]) => {
+          const v = dims[key];
+          return `<div class="p-dim"><span>${label}</span>` +
+            `<span class="dq-bar"><i style="--w:${(v || 0) / 5 * 100}%"></i></span><b>${v != null ? v.toFixed(1) : '—'}</b></div>`;
+        }).join('') + `</div></div>` +
+      `<div class="p-meta">样本 ${p.sample_count} 篇 · 高分 ${pct(p.high_score_ratio)} · 广告 ${pct(p.ad_rate)} · ` +
+        `噪音 ${pct(p.noise_ratio)} · 近30天 ${p.post_freq_30d} 篇</div>` +
+      `<div class="p-reason">${esc(p.suggestion_reason)}</div>` +
+      `<div class="p-foot"><span class="p-last">${p.total_posts} 篇近 90 天帖子` +
+        `${p.sufficient ? '' : ' · 样本不足'}</span>` +
+        `<button class="p-filter" type="button">查看帖子</button></div>`;
+    card.querySelector('.p-filter').addEventListener('click', () => {
+      const select = $('blogger');
+      if ([...select.options].some((o) => o.value === p.user_id)) {
+        select.value = p.user_id;
+      }
+      apply();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    grid.appendChild(card);
+  });
+}
+
 async function loadLlmCalls() {
   if (llmLoading) return;
   llmLoading = true;
@@ -515,10 +665,26 @@ function markQuick(key) {
 async function load() {
   if (document.visibilityState === 'hidden') return;
   await refresh(true);
+  if ($('profiles-body').classList.contains('open')) {
+    await loadProfiles().catch((e) => { $('profile-grid').textContent = '加载失败：' + e.message; });
+  }
   if ($('llm-body').classList.contains('open')) {
     await loadLlmCalls().catch((e) => { $('llm-rows').textContent = '加载失败：' + e.message; });
   }
 }
+function toggleProfiles() {
+  const body = $('profiles-body');
+  const open = !body.classList.contains('open');
+  body.classList.toggle('open', open);
+  $('profiles-head').classList.toggle('open', open);
+  $('profiles-head').setAttribute('aria-expanded', String(open));
+  if (open) loadProfiles().catch((e) => { $('profile-grid').textContent = '加载失败：' + e.message; });
+}
+$('profiles-head').addEventListener('click', toggleProfiles);
+$('profiles-head').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleProfiles(); }
+});
+
 function toggleLlm() {
   const body = $('llm-body');
   const open = !body.classList.contains('open');
@@ -566,6 +732,7 @@ $('quick').addEventListener('click', (e) => {
 });
 
 loadBloggers().then(load).catch((e) => { $('count').textContent = '初始化失败：' + e.message; load(); });
+loadProfiles().catch((e) => { $('profile-grid').textContent = '加载失败：' + e.message; });
 loadRoutes().catch((e) => { $('count').textContent = '路线选项加载失败：' + e.message; });
 loadTravelDates().catch((e) => { $('count').textContent = '出行时间选项加载失败：' + e.message; });
 setInterval(load, 30000);

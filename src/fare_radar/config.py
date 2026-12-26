@@ -39,6 +39,7 @@ class Settings:
     low_tier_every: int = 3
     jitter_ratio: float = 0.2
     highlight_travel: tuple[str, ...] = ()
+    quality_enabled: bool = False
 
 
 def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
@@ -131,4 +132,6 @@ def load_settings(config_dir: Path, env: Mapping[str, str]) -> Settings:
             for item in env.get("FR_HIGHLIGHT_TRAVEL", "").split(",")
             if item.strip()
         ),
+        quality_enabled=env.get("FR_QUALITY_ENABLED", "1").strip().lower()
+        not in {"0", "false", "no", "off"},
     )

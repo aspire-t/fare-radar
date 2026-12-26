@@ -43,6 +43,20 @@ class Store:
                 "ON llm_calls(created_at DESC)"
             )
             conn.execute(
+                "CREATE TABLE IF NOT EXISTS post_quality ("
+                "note_id TEXT PRIMARY KEY, "
+                "completeness INTEGER NOT NULL, "
+                "credibility INTEGER NOT NULL, "
+                "usefulness INTEGER NOT NULL, "
+                "clarity INTEGER NOT NULL, "
+                "overall REAL NOT NULL, "
+                "on_topic INTEGER NOT NULL, "
+                "reason TEXT NOT NULL DEFAULT '', "
+                "evidence TEXT NOT NULL DEFAULT '', "
+                "model TEXT NOT NULL DEFAULT '', "
+                "created_at TEXT NOT NULL)"
+            )
+            conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_notes_blogger "
                 "ON notes(blogger_user_id)"
             )
@@ -106,6 +120,64 @@ class Store:
                     "VALUES (?, ?, ?, ?, ?, ?)",
                     (note.note_id, note.blogger_user_id, note.title, note.xsec_token, now, note.context),
                 )
+
+    def unscored_notes(self) -> list[Note]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT n.note_id, n.blogger_user_id, n.title, n.xsec_token, n.context "
+                "FROM notes n LEFT JOIN post_quality q ON q.note_id = n.note_id "
+                "WHERE q.note_id IS NULL ORDER BY n.note_id DESC"
+            ).fetchall()
+        return [Note(row[0], row[1], row[2] or "", row[3] or "", row[4] or "") for row in rows]
+
+    def update_note_context(self, note_id: str, context: str) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE notes SET context = ? WHERE note_id = ?",
+                (context, note_id),
+            )
+
+    def save_quality(self, note_id: str, result: dict, model: str = "") -> None:
+        with self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO post_quality ("
+                "note_id, completeness, credibility, usefulness, clarity, overall, "
+                "on_topic, reason, evidence, model, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    note_id,
+                    int(result["completeness"]),
+                    int(result["credibility"]),
+                    int(result["usefulness"]),
+                    int(result["clarity"]),
+                    float(result["overall"]),
+                    1 if result.get("on_topic") else 0,
+                    str(result.get("reason", "")),
+                    str(result.get("evidence", "")),
+                    model,
+                    datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+
+    def cached_quality(self, note_id: str) -> dict | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT completeness, credibility, usefulness, clarity, overall, "
+                "on_topic, reason, evidence FROM post_quality WHERE note_id = ?",
+                (note_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return {
+            "completeness": row[0],
+            "credibility": row[1],
+            "usefulness": row[2],
+            "clarity": row[3],
+            "overall": row[4],
+            "on_topic": bool(row[5]),
+            "reason": row[6],
+            "evidence": row[7],
+        }
 
     def record_llm_call(self, note: Note, verdict: str) -> None:
         with self._connect() as conn:

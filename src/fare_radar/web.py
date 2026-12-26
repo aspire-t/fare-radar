@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, RedirectResponse
 
 from .filter import star_level
 from .models import TZ
+from .quality import aggregate_profiles
 from .routes import DEST_KEYWORDS, ORIGIN_KEYWORDS, parse_route
 from .travel_date import parse_travel_date
 from .web_data import filter_notes, published_at_from_note_id, sort_notes
@@ -98,6 +99,73 @@ def api_bloggers():
         {"user_id": uid, "name": _name_of(uid), "note_count": count}
         for uid, count in sorted(rows, key=lambda r: -r[1])
     ]
+
+
+def _load_quality_rows() -> dict[str, dict]:
+    """读取全部单帖质量分；旧库没有 post_quality 表时返回空。"""
+    with sqlite3.connect(app.state.db_path) as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='post_quality'"
+        ).fetchone()
+        if not exists:
+            return {}
+        rows = conn.execute(
+            "SELECT note_id, completeness, credibility, usefulness, clarity, "
+            "overall, on_topic, reason, evidence FROM post_quality"
+        ).fetchall()
+    return {
+        row[0]: {
+            "completeness": row[1],
+            "credibility": row[2],
+            "usefulness": row[3],
+            "clarity": row[4],
+            "overall": row[5],
+            "on_topic": bool(row[6]),
+            "reason": row[7],
+            "evidence": row[8],
+        }
+        for row in rows
+    }
+
+
+def _latest_ad_verdicts() -> dict[str, str]:
+    with sqlite3.connect(app.state.db_path) as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='llm_calls'"
+        ).fetchone()
+        if not exists:
+            return {}
+        rows = conn.execute(
+            "SELECT note_id, verdict FROM llm_calls "
+            "WHERE verdict IN ('YES', 'NO') ORDER BY id DESC"
+        ).fetchall()
+    verdicts: dict[str, str] = {}
+    for nid, verdict in rows:
+        verdicts.setdefault(nid, verdict)
+    return verdicts
+
+
+@app.get("/api/blogger-profiles")
+def api_blogger_profiles():
+    if not _ready():
+        raise HTTPException(status_code=503, detail="not configured")
+    scores = _load_quality_rows()
+    ad_verdicts = _latest_ad_verdicts()
+    ad_note_ids = {nid for nid, verdict in ad_verdicts.items() if verdict == "YES"}
+    notes = []
+    for row in _load_rows():
+        notes.append(
+            {
+                "note_id": row["note_id"],
+                "blogger_user_id": row["blogger_user_id"],
+                "published_at": row["published_at"],
+                "star_level": star_level(row["title"], row["context"]),
+            }
+        )
+    names = dict(getattr(app.state, "names", {}))
+    return aggregate_profiles(
+        notes, scores, ad_note_ids, names, datetime.now(TZ)
+    )
 
 
 @app.get("/api/travel-dates")
@@ -255,6 +323,7 @@ def api_notes(
                 ).fetchall()
                 for nid, verdict in found:
                     ad_verdicts.setdefault(nid, verdict)
+    quality_scores = _load_quality_rows()
     notes = [
         {
             "note_id": row["note_id"],
@@ -265,6 +334,8 @@ def api_notes(
             "travel_label": row["_travel"].label if row["_travel"] else None,
             "ad_verdict": ad_verdicts.get(row["note_id"]),
             "has_context": bool(row.get("context")),
+            "quality_score": quality_scores.get(row["note_id"], {}).get("overall"),
+            "quality_reason": quality_scores.get(row["note_id"], {}).get("reason", ""),
         }
         for row in page
     ]
@@ -281,6 +352,7 @@ def api_note(note_id: str):
                 "note_id": note_id,
                 "title": row["title"],
                 "context": row.get("context") or "",
+                "quality": _load_quality_rows().get(note_id),
             }
     raise HTTPException(status_code=404, detail="note not found")
 

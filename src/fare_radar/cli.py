@@ -83,6 +83,17 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="fare-radar")
     parser.add_argument("--once", action="store_true", help="run a single poll round")
     parser.add_argument("--check", action="store_true", help="check MCP login status only")
+    parser.add_argument(
+        "--score-backfill",
+        action="store_true",
+        help="fetch missing note bodies and score post quality for existing notes",
+    )
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=90,
+        help="backfill window in days for --score-backfill (default: 90, 0 = all)",
+    )
     parser.add_argument("--config", default="config", help="config directory (default: config)")
     args = parser.parse_args(argv)
 
@@ -114,6 +125,32 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         print("login ok" if ok else "login expired — please scan QR code again")
         return 0 if ok else 1
+
+    if args.score_backfill:
+        from .quality import backfill_quality
+
+        if not settings.llm_endpoint:
+            print("FR_LLM_ENDPOINT is not configured")
+            return 2
+        try:
+            ok = source.check_login()
+        except Exception as exc:
+            print(f"login check failed: {exc}")
+            return 1
+        if not ok:
+            print("login expired — please scan QR code again")
+            return 1
+        result = backfill_quality(settings, source, store, days=args.days)
+        if result.get("error"):
+            print(result["error"])
+            return 2
+        log.info(
+            "quality backfill done: %d scored, %d failed, %d skipped",
+            result["scored"],
+            result["failed"],
+            result["skipped"],
+        )
+        return 0
 
     if args.once:
         result = run_once(settings, source, store, notifier)
