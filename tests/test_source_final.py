@@ -43,6 +43,53 @@ def test_tool_result_error_raises_timeout():
     raise AssertionError("expected McpTimeoutError")
 
 
+def test_check_login_panic_timeout_is_not_login_expired():
+    from fare_radar.source import McpTimeoutError
+
+    text = "工具 check_login_status 执行时发生内部错误: context deadline exceeded"
+    try:
+        _tool_result_to_python(_ToolResult(text, is_error=True))
+    except McpTimeoutError:
+        return
+    except Exception as exc:
+        raise AssertionError(f"expected McpTimeoutError, got {type(exc)}") from exc
+    raise AssertionError("expected McpTimeoutError")
+
+
+def test_check_login_panic_network_error_is_unavailable_not_login_expired():
+    import pytest
+    from fare_radar.source import McpUnavailableError, McpNoteSource
+
+    text = "工具 check_login_status 执行时发生内部错误: navigation failed: net::ERR_NAME_NOT_RESOLVED"
+
+    class ErrorCaller:
+        def call(self, name, arguments):
+            return _tool_result_to_python(_ToolResult(text, is_error=True))
+
+    with pytest.raises(McpUnavailableError):
+        McpNoteSource(ErrorCaller()).check_login()
+
+    # 非 error 结果里的同一条内部错误也不能被当成登录失效
+    class RawCaller:
+        def call(self, name, arguments):
+            return {"raw": text}
+
+    with pytest.raises(McpUnavailableError):
+        McpNoteSource(RawCaller()).check_login()
+
+
+def test_check_login_unknown_text_is_unavailable_not_logged_out():
+    import pytest
+    from fare_radar.source import McpNoteSource, McpUnavailableError
+
+    class Caller:
+        def call(self, name, arguments):
+            return {"raw": "something unexpected"}
+
+    with pytest.raises(McpUnavailableError):
+        McpNoteSource(Caller()).check_login()
+
+
 def test_caller_timeout_raises_timeout_error(monkeypatch):
     import asyncio
     from unittest.mock import patch

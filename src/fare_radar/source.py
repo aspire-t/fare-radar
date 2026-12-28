@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import threading
 from typing import Any, Protocol
 
@@ -32,9 +33,17 @@ class McpTimeoutError(McpUnavailableError):
     """MCP 请求超时（客户端等待超时或服务端 deadline exceeded）。"""
 
 
+_LOGIN_EXPIRED_RE = re.compile(
+    r"not logged in|logged out|login expired|login required|please log ?in|"
+    r"session expired|cookie(?:s)? expired|"
+    r"未登录|登录失效|登录态已?失效|重新登录|扫码登录|登录页|登录已?过期"
+)
+
+
 def _classify_error(message: str) -> RuntimeError | None:
     lowered = message.lower()
-    if any(word in lowered for word in ("login", "cookie", "not logged")):
+    # 不能直接匹配 "login"：MCP 内部错误文本含工具名 check_login_status
+    if _LOGIN_EXPIRED_RE.search(lowered):
         return LoginExpiredError(message)
     if any(word in lowered for word in ("token", "xsec")):
         return TokenExpiredError(message)
@@ -77,7 +86,10 @@ class McpNoteSource:
                 return True
             if "未登录" in text:
                 return False
-            return False
+            classified = _classify_error(text)
+            if classified:
+                raise classified
+            raise McpUnavailableError(text[:200] or "无法解析登录状态")
         return bool(result)
 
     def list_notes(self, blogger: Blogger) -> list[Note]:
