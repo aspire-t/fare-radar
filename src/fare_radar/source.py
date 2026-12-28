@@ -196,7 +196,8 @@ def make_mcp_caller(endpoint: str) -> ToolCaller:
 
     session_holder: dict[str, Any] = {}
     session_lock = threading.Lock()
-    timeout = float(os.getenv("FR_MCP_TIMEOUT", "35"))
+    # 服务端 user_profile 截止时间为 60s，客户端须略高于该值，避免误中断仍可成功的请求
+    timeout = float(os.getenv("FR_MCP_TIMEOUT", "70"))
 
     def close_session() -> None:
         state = session_holder.pop("state", None)
@@ -266,8 +267,8 @@ def make_mcp_caller(endpoint: str) -> ToolCaller:
             future = asyncio.run_coroutine_threadsafe(work(), loop)
             try:
                 return future.result(timeout=timeout)
-            except (LoginExpiredError, TokenExpiredError):
-                raise  # 业务信号，连接健康，不重建
+            except (LoginExpiredError, TokenExpiredError, McpTimeoutError):
+                raise  # 业务信号或服务端返回的超时错误，连接健康，不重建
             except TimeoutError as exc:
                 future.cancel()
                 close_session()

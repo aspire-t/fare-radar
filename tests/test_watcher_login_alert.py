@@ -95,10 +95,18 @@ class TimeoutThenOkSource:
 class AlwaysTimeoutSource:
     def __init__(self):
         self.check_calls = 0
+        self.list_calls = 0
 
     def check_login(self):
         self.check_calls += 1
         raise McpTimeoutError("MCP 请求超时（15s）")
+
+    def list_notes(self, blogger):
+        self.list_calls += 1
+        return []
+
+    def refresh_token(self, blogger):
+        return None
 
 
 def test_login_check_timeout_retries_once_and_succeeds(store):
@@ -110,7 +118,7 @@ def test_login_check_timeout_retries_once_and_succeeds(store):
     assert not any("采集失败" in t for t in n.messages)
 
 
-def test_login_check_timeout_twice_alerts_timeout_message(store):
+def test_login_check_timeout_twice_continues_collection_without_alert(store):
     records = []
 
     class Recorder:
@@ -120,8 +128,5 @@ def test_login_check_timeout_twice_alerts_timeout_message(store):
     src = AlwaysTimeoutSource()
     run_once(settings(), src, store, Recorder(), sleep=lambda _: None)
     assert src.check_calls == 2
-    assert len(records) == 1
-    title, lines = records[0]
-    assert "采集失败" in title
-    assert any("超时" in line for line in lines)
-    assert not any("不可达" in line for line in lines)
+    assert src.list_calls == 1
+    assert records == []

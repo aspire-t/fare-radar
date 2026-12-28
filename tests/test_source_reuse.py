@@ -157,3 +157,31 @@ def test_business_error_does_not_rebuild_session():
                 pass
     # 业务异常不应重建连接；但 mock 抛的是普通 RuntimeError 未分类，会重建
     assert counter["opened"] == 1, counter
+
+
+def test_server_timeout_error_does_not_rebuild_session():
+    from fare_radar.source import McpTimeoutError
+
+    counter = {"opened": 0, "closed": 0}
+
+    def fake_client(endpoint):
+        return _Ctx(counter)
+
+    class TimeoutSession(_FakeSession):
+        async def call_tool(self, name, arguments):
+            class Result:
+                isError = True
+                is_error = True
+                content = [type("B", (), {"text": "context deadline exceeded"})()]
+                structuredContent = None
+            return Result()
+
+    with patch("fare_radar.source.streamable_http_client", fake_client), \
+         patch("fare_radar.source.ClientSession", lambda r, w: TimeoutSession()):
+        caller = make_mcp_caller("http://fake/mcp")
+        for _ in range(2):
+            try:
+                caller.call("t1", {})
+            except McpTimeoutError:
+                pass
+    assert counter["opened"] == 1, counter

@@ -195,6 +195,7 @@ def run_once(
     llm_client=None,
     pacing: Pacing | None = None,
 ) -> RunResult:
+    logged_in = False
     for attempt in range(2):
         try:
             logged_in = source.check_login()
@@ -202,9 +203,12 @@ def run_once(
         except McpTimeoutError as exc:
             if attempt == 0:
                 log.warning("MCP login check timed out, retrying once: %s", exc)
+                sleep(RETRY_DELAY_SECONDS)
                 continue
-            log.warning("MCP login check timed out after retry: %s", exc)
-            return _mcp_failure_alert(notifier, pacing, "MCP 响应超时，请检查")
+            # 预检超时只说明 MCP 当前较慢；继续采集，由每个博主的调用验证登录态
+            log.warning("MCP login check timed out after retry, continuing collection: %s", exc)
+            logged_in = True
+            break
         except McpUnavailableError as exc:
             # MCP 网络异常：按失败轮处理，触发全局退避，但不误报登录失效
             log.warning("MCP unavailable during login check: %s", exc)
@@ -225,6 +229,7 @@ def run_once(
     pushable: list[Note] = []
     failed = 0
     scanned = 0
+    consecutive_mcp_failures = 0
 
     if pacing is not None:
         now = datetime.now(TZ)
@@ -269,6 +274,7 @@ def run_once(
                 notes = fetch_with_retry(source, blogger, sleep=sleep)
         except TokenExpiredError:
             # token 失效不计失败、不退避（否则该博主永久冷却），只告警一次
+            consecutive_mcp_failures = 0
             _token_alert(notifier, blogger)
             continue
         except LoginExpiredError:
@@ -276,10 +282,20 @@ def run_once(
         except Exception as exc:
             log.warning("fetch failed for %s: %s", blogger.handle, exc)
             failed += 1
+            if isinstance(exc, McpUnavailableError):
+                consecutive_mcp_failures += 1
+            else:
+                consecutive_mcp_failures = 0
             if pacing is not None:
                 pacing.backoff.record_failure(blogger.user_id)
+            if consecutive_mcp_failures >= 2:
+                log.warning(
+                    "MCP 连续失败 %d 次，提前结束本轮采集", consecutive_mcp_failures
+                )
+                break
             continue
 
+        consecutive_mcp_failures = 0
         if not store.is_known_blogger(blogger.user_id):
             store.mark_blogger_seen(blogger.user_id, notes)
             continue
