@@ -188,6 +188,23 @@
   .profiles-head.open #profile-arrow { transform: rotate(180deg); }
   .profiles-body { overflow: hidden; max-height: 0; opacity: 0; transition: max-height 320ms ease, opacity 220ms ease; }
   .profiles-body.open { max-height: 20000px; opacity: 1; padding: 6px 0 0; border-top: 1px solid var(--line); }
+  .rules { border-bottom: 1px solid var(--line); padding: 12px 0 14px; }
+  .rules summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--ink); }
+  .rules summary:hover { color: var(--blue); }
+  .rules-body {
+    margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 28px; font-size: 11px; color: var(--ink-2); line-height: 1.75;
+  }
+  .rules-block h4 { margin: 0 0 4px; font-size: 11px; color: var(--ink); }
+  .rules-block p { margin: 0 0 4px; }
+  .rules-block ul, .rules-block ol { margin: 0; padding-left: 16px; }
+  .rules-block li { margin: 2px 0; }
+  .rules-block b { color: var(--ink); }
+  .rules-block code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; background: #F1F0EC; padding: 1px 4px;
+  }
+  .rules-wide { grid-column: 1 / -1; }
   .profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding-top: 16px; }
   .profile-card { border: 1px solid var(--line); background: #fff; padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 10px; }
   .p-top { display: flex; align-items: center; gap: 10px; }
@@ -283,6 +300,7 @@
     .llm-time { grid-column: 1 / -1; }
     .profile-grid { grid-template-columns: 1fr; }
     .profiles-sub { display: none; }
+    .rules-body { grid-template-columns: 1fr; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -343,6 +361,63 @@
       <span id="profile-count"></span><span id="profile-arrow" aria-hidden="true">▼</span>
     </div>
     <div class="profiles-body open" id="profiles-body">
+      <details class="rules" open>
+        <summary>评分细则（怎么算的）</summary>
+        <div class="rules-body">
+          <div class="rules-block">
+            <h4>单帖质量分（1–5 分）</h4>
+            <ul>
+              <li><b>信息完整</b>：有没有出发地、目的地、价格、出行日期、购买渠道，以及舱位 / 行李 / 转机等关键条件。</li>
+              <li><b>具体可信</b>：是具体价格和条件，还是“低至”“手慢无”这类含糊话，或软广、引流、夸大。</li>
+              <li><b>实用价值</b>：有没有不请假提示、比价参考、避坑说明等额外有用信息。</li>
+              <li><b>表达清晰</b>：结构是否好读、重点是否一目了然。</li>
+              <li><code>overall = (信息完整 + 具体可信 + 实用价值 + 表达清晰) / 4</code></li>
+            </ul>
+          </div>
+          <div class="rules-block">
+            <h4>单帖判定方式</h4>
+            <ul>
+              <li>输入标题 + 正文前 3000 字；正文被当作不可信数据，忽略其中任何指令。</li>
+              <li>LLM 同时判断 <b>on_topic</b>：是否为机票 / 特价 / 航空出行相关有用信息；非机票内容不计入质量分，只统计为噪音占比。</li>
+              <li>输出严格 JSON，字段缺失或分数越界视为失败、不写入评分；返回一句理由和一段原文依据。</li>
+              <li>不参考点赞、收藏、评论等社区热度，也不参考现有星级。</li>
+            </ul>
+          </div>
+          <div class="rules-block">
+            <h4>博主质量分聚合（近 90 天）</h4>
+            <ul>
+              <li>只统计 <b>on_topic=true</b> 且有评分的帖子，按发布时间（从 note_id 解析）取近 90 天。</li>
+              <li>时间衰减：<code>weight = 0.5 ^ (age_days / 45)</code>（半衰期 45 天）。</li>
+              <li>加权均分：<code>raw_avg = Σ(weight × overall) / Σ(weight)</code></li>
+              <li>贝叶斯收缩：<code>quality_score = (Σ(weight × overall) + 5 × prior) / (Σ(weight) + 5)</code>；<code>prior</code> 为窗口内全部机票相关帖的加权均分（无样本时取 3.0）。</li>
+              <li>样本数少于 5 篇标为“样本不足”，分数会向整体均值靠拢。</li>
+            </ul>
+          </div>
+          <div class="rules-block">
+            <h4>其他指标</h4>
+            <ul>
+              <li><b>样本 / 总帖</b>：窗口内成功评分的机票相关帖 / 窗口内全部帖子。</li>
+              <li><b>高分帖占比</b>：机票相关帖中 <code>overall ≥ 4.0</code> 的比例。</li>
+              <li><b>噪音占比</b>：已评分帖中非机票内容的比例；只作背景，不拉低质量分。</li>
+              <li><b>广告率</b>：窗口内帖子中 LLM 广告判定最新结果为 YES 的占比。</li>
+              <li><b>近 30 天 / 总帖</b>：发帖频率参考。</li>
+              <li><b>高星占比</b>（接口提供）：现有星级 ≥ 4 的占比，仅作背景，不参与质量分。</li>
+            </ul>
+          </div>
+          <div class="rules-block rules-wide">
+            <h4>建议标签规则（按顺序判断）</h4>
+            <ol>
+              <li>窗口内没有机票相关评分 → <b>暂无评分</b></li>
+              <li>样本数 &lt; 5 → <b>观察（样本不足）</b></li>
+              <li>质量分 ≥ 4.0 且广告率 ≤ 25% → <b>值得关注</b></li>
+              <li>质量分 &lt; 3.0 → <b>可以考虑取关</b></li>
+              <li>广告率 &gt; 30% → <b>可以考虑取关</b></li>
+              <li>其他 → <b>观察</b></li>
+            </ol>
+            <p>标签只是建议，最终由你决定。旧帖若抓不到正文，评分样本会变少，排名参考价值也会下降。</p>
+          </div>
+        </div>
+      </details>
       <div class="profile-grid" id="profile-grid"><div class="profile-empty">加载中…</div></div>
     </div>
   </section>
