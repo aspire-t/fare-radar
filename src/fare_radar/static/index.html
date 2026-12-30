@@ -464,6 +464,7 @@ function renderRow(note) {
   const el = document.createElement('button');
   el.className = 'note-row' + (note.star_level >= 4 ? ' note-hot' : '');
   el.type = 'button';
+  el.dataset.noteId = note.note_id;
   const ctxTag = note.has_context
     ? `<span class="row-tag ctx">有正文</span>`
     : `<span class="row-tag noctx">无正文</span>`;
@@ -582,12 +583,18 @@ async function refresh(keepLoaded) {
     total = data.total;
     $('list').innerHTML = '';
     data.notes.forEach((n) => $('list').appendChild(renderRow(n)));
+    if (keepLoaded && currentNote) {
+      const activeRow = $('list').querySelector(
+        `.note-row[data-note-id="${CSS.escape(currentNote.note_id)}"]`
+      );
+      if (activeRow) activeRow.classList.add('active');
+    }
     offset = data.notes.length;
     $('count').textContent = `共 ${total} 条` + (total ? `，已显示 ${offset}` : '');
     if (!total) $('list').innerHTML = '<div class="empty">没有匹配的笔记</div>';
     $('more').hidden = offset >= total;
     $('s-result').textContent = total;
-    clearDetail();
+    if (!keepLoaded) clearDetail();
     if (keepLoaded) window.scrollTo(0, scroll);
   } catch (e) { $('count').textContent = '加载失败：' + e.message; }
 }
